@@ -17,6 +17,7 @@
  * (20 on Dec 20, 2028). That show gets an extra golden scene. */
 #define CFG_GOLDEN_AGE          CFG_BIRTHDAY_DAY
 #define CFG_OWNER_NAME          "Frog fan"   /* About page */
+#define CFG_MAKER_NAME          "Nika"
 #define CFG_NEWYEAR_MONTH       1U
 #define CFG_NEWYEAR_DAY         1U
 

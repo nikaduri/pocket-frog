@@ -1127,10 +1127,11 @@ static void draw_about(const UiState *s, const UiEnv *env, Canvas *c, uint32_t n
       /* whose frog it is, the hearts beating */
       int16_t w = gfx_text_width(&FONT_MEDIUM, CFG_OWNER_NAME);
       bool beat = ((now / 400U) % 3U) == 0U;
-      (void)gfx_text_center(c, 64, 19, &FONT_SMALL, "This frog belongs to", W);
-      (void)gfx_text_center(c, 64, 31, &FONT_MEDIUM, CFG_OWNER_NAME, W);
-      gfx_bitmap(c, (int16_t)(64 - w / 2 - 12 - (beat ? 1 : 0)), 34, &k_heart, W, false);
-      gfx_bitmap(c, (int16_t)(64 + w / 2 + 5 + (beat ? 1 : 0)), 34, &k_heart, W, false);
+      (void)gfx_text_center(c, 64, 18, &FONT_SMALL, "This frog belongs to", W);
+      (void)gfx_text_center(c, 64, 27, &FONT_MEDIUM, CFG_OWNER_NAME, W);
+      gfx_bitmap(c, (int16_t)(64 - w / 2 - 12 - (beat ? 1 : 0)), 30, &k_heart, W, false);
+      gfx_bitmap(c, (int16_t)(64 + w / 2 + 5 + (beat ? 1 : 0)), 30, &k_heart, W, false);
+      (void)gfx_text_center(c, 64, 42, &FONT_SMALL, "Made by " CFG_MAKER_NAME, W);
       break;
     }
     case 1U:
@@ -1149,7 +1150,7 @@ static void draw_about(const UiState *s, const UiEnv *env, Canvas *c, uint32_t n
   for (uint8_t i = 0; i < ABOUT_PAGES; i++)
   {
     int16_t x = (int16_t)(58 + i * 6);
-    if (i == s->list_sel) { gfx_fill_circle(c, x, 51, 1, W); } else { gfx_pixel(c, x, 51, W); }
+    if (i == s->list_sel) { gfx_fill_circle(c, x, 52, 1, W); } else { gfx_pixel(c, x, 52, W); }
   }
   draw_hints(c, "next", "back");
 }
