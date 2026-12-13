@@ -45,7 +45,7 @@ firmware is register-level C with no HAL, plus about 250 host unit tests.
 | **Home** | The frog idles with random moves: blinking, hello, singing, sneezing, napping and more. BTN2 boops it, and each boop picks one of eight reactions (hearts, giggle, wink, dizzy, shy...) with a giggle sound. |
 | **Music** | Songs on the buzzer, with a now-playing screen, progress bar and a dancing frog in headphones that bows at the end. |
 | **Sound** | Volume Low / Medium / High, and a switch that mutes the button clicks and the boop giggle. Saved. |
-| **About** | Three pages: "This frog belongs to ...", the firmware version, git revision and build date, and the battery, clock state and board. |
+| **About** | Three pages: "This frog belongs to ..." and "Made by Nika", the firmware version, git revision and build date, and the battery, clock state and board. |
 | **Brightness** | Low / Medium / High with a live preview. Saved. It is locked to Low on a low battery. |
 | **Battery** | A gauge in the status bar. On USB, an animated charging screen dims after 30 s. Below the low threshold the frog warns you once and sleeps after 10 s. At 0 % it shows "please charge" and shuts down. |
 | **Sleep** | After 30 s without a press the frog yawns, the screen fades and the board shuts down. Holding BTN2 on the home screen does the same right away. |
