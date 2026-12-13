@@ -221,6 +221,8 @@ TEST(ui_menu_cycles_and_wraps)
   press(r, BTN_NEXT);
   CHECK_EQ_INT(UI_MENU_SOUND, ui_menu_selected(&r->ui));
   press(r, BTN_NEXT);
+  CHECK_EQ_INT(UI_MENU_ABOUT, ui_menu_selected(&r->ui));
+  press(r, BTN_NEXT);
   CHECK_EQ_INT(UI_MENU_HOME, ui_menu_selected(&r->ui));
   press(r, BTN_NEXT);
   CHECK_EQ_INT(UI_MENU_MUSIC, ui_menu_selected(&r->ui));
@@ -230,6 +232,7 @@ TEST(ui_menu_cycles_and_wraps)
 TEST(ui_menu_home_card_and_back_return_home)
 {
   Rig *r = home();
+  press(r, BTN_NEXT);
   press(r, BTN_NEXT);
   press(r, BTN_NEXT);
   press(r, BTN_NEXT);
@@ -260,7 +263,8 @@ TEST(ui_menu_party_card_only_on_event_days_and_replays_the_show)
   press(r, BTN_NEXT);
   press(r, BTN_NEXT);
   press(r, BTN_NEXT);
-  CHECK_EQ_INT(UI_MENU_PARTY, ui_menu_selected(&r->ui));  /* five cards, wraps to Party */
+  press(r, BTN_NEXT);
+  CHECK_EQ_INT(UI_MENU_PARTY, ui_menu_selected(&r->ui));  /* six cards, wraps to Party */
   ui_button(&r->ui, BTN_OK, &r->env, r->now);
   CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
   CHECK_EQ_INT(EVENT_NEW_YEAR, r->show.kind);
@@ -1130,4 +1134,60 @@ TEST(ui_new_year_live_start_and_sync)
   CHECK(r->frog.action != FROG_ACT_LOOKUP);
   step(r, 200U);
   CHECK_EQ_INT(FROG_ACT_LOOKUP, r->frog.action);
+}
+
+/* ------------------------------------------------------------ About */
+TEST(ui_about_pages_cycle_and_go_back)
+{
+  Rig *r = home();
+  for (int i = 0; i < 4; i++) { press(r, BTN_NEXT); }
+  REQUIRE(ui_menu_selected(&r->ui) == UI_MENU_ABOUT);
+  press(r, BTN_OK);
+  CHECK_EQ_INT(UI_SCR_ABOUT, ui_screen(&r->ui));
+  CHECK_EQ_INT(0, ui_list_selected(&r->ui));
+  press(r, BTN_NEXT);
+  CHECK_EQ_INT(1, ui_list_selected(&r->ui));
+  press(r, BTN_NEXT);
+  CHECK_EQ_INT(2, ui_list_selected(&r->ui));
+  press(r, BTN_NEXT);
+  CHECK_EQ_INT(0, ui_list_selected(&r->ui));
+  CHECK_EQ_INT(UI_SCR_ABOUT, ui_screen(&r->ui));
+  press(r, BTN_OK);
+  CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
+  CHECK_EQ_INT(UI_MENU_ABOUT, ui_menu_selected(&r->ui));
+  press(r, BTN_OK);
+  press(r, BTN_HOME);
+  CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
+}
+
+TEST(ui_about_dump_pages)
+{
+  Rig *r = home();
+  for (int i = 0; i < 4; i++) { press(r, BTN_NEXT); }
+  step(r, 600U);
+  CHECK(render(r, "menu_about") > 60);
+  press(r, BTN_OK);
+  step(r, 1000U);
+  CHECK(render(r, "about_owner") > 60);
+  press(r, BTN_NEXT); step(r, 400U);
+  CHECK(render(r, "about_firmware") > 60);
+  press(r, BTN_NEXT); step(r, 400U);
+  CHECK(render(r, "about_device") > 60);
+  CHECK(true);
+}
+
+TEST(ui_golden_birthday_frog_wears_the_crown_at_home)
+{
+  UiEnv e;
+  Rig *r;
+  env_normal(&e);
+  e.today = EVENT_BIRTHDAY;
+  e.show_number = 20U;
+  r = rig_start(UI_START_HOME, &e);
+  step(r, 1000U);
+  CHECK_EQ_INT(FROG_CROWN, r->frog.outfit);
+  e.show_number = 19U;
+  r = rig_start(UI_START_HOME, &e);
+  step(r, 1000U);
+  CHECK_EQ_INT(FROG_HAT, r->frog.outfit);
 }

@@ -46,6 +46,7 @@ typedef enum
 /* Outfit flags, combinable. */
 #define FROG_HAT        0x01U   /* party hat: event days and shows */
 #define FROG_HEADPHONES 0x02U   /* Now playing */
+#define FROG_CROWN      0x04U   /* golden birthday (in place of the hat) */
 
 /* Sound cues the frog wants (the giggle on a boop); the app plays them. */
 typedef enum { FROG_SFX_NONE = 0, FROG_SFX_GIGGLE } FrogSfx;

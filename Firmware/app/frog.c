@@ -1046,7 +1046,12 @@ static void draw_pose(const Frog *f, const FrogPose *p, Canvas *c, int16_t cx, i
   if (f->outfit & FROG_HEADPHONES) { draw_headphones_cups(&pn, &fr); }
   draw_arm(&pn, p, &fr, 0);
   draw_arm(&pn, p, &fr, 1);
-  if (f->outfit & FROG_HAT) { draw_hat(&pn, &fr); }
+  if (f->outfit & FROG_CROWN)
+  {
+    /* sits on top of the eyes */
+    art_crown(c, PX(&pn, fr.hx), PY(&pn, (int16_t)(fr.ey - EYE_R + 3)), pn.num, pn.den);
+  }
+  else if (f->outfit & FROG_HAT) { draw_hat(&pn, &fr); }
   draw_effects(&pn, p, &fr);
 }
 

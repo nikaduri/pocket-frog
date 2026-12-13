@@ -9,6 +9,9 @@
  *   Birthday (~45 s): candle in the dark, the frog brings the cake, Happy
  *   Birthday with the frog clapping and balloons, the age counts up with
  *   sparkles and confetti, candle blown out, frog hugs the age number.
+ *   Golden birthday (age 20 on the 20th): then the age rises into the yellow
+ *   band, a crown floats down onto the frog to a fanfare, golden rays turn,
+ *   gold coins rain and gold fireworks burst (+14 s).
  *   New Year (~60-90 s): 3-2-1 on the last real seconds (live only), fireworks (rockets, particle rings, stars,
  *   hearts), the year bursts out of a firework, a random Christmas song with
  *   the frog in a party hat waving a sparkler, a last big burst.
@@ -47,6 +50,9 @@ void show_start(Show *s, EventKind kind, uint16_t number, uint8_t xmas_pick, uin
 void show_update(Show *s, uint32_t now_ms);
 void show_draw(const Show *s, Canvas *c, uint32_t now_ms);
 bool show_running(const Show *s);
+/* The golden birthday (the age is the birth day, 20): the show ends with an
+ * extra golden scene and a crown. */
+bool show_is_golden(const Show *s);
 /* Live New Year: the clock's second just ticked, midnight is ms_to_midnight
  * away. Moves the end of the countdown there (no-op after it). */
 void show_sync_midnight(Show *s, uint32_t ms_to_midnight, uint32_t now_ms);

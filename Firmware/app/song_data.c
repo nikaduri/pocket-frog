@@ -342,6 +342,21 @@ static const uint8_t k_best_of_both[] =
 #undef LO
 #undef SHIFT
 
+/* ===================================================== Golden fanfare
+ * A short original fanfare for the golden birthday's crowning (written in
+ * C, sounds in F, 1-4.2 kHz). */
+#undef LO
+#undef SHIFT
+#define LO    G4
+#define SHIFT 17
+static const uint8_t k_fanfare[] =
+{
+  N(G4,_16), N(C5,_16), N(E5,_16), N(G5,_8d), N(E5,_16), N(G5,_2), R(_8),
+  N(A4,_16), N(D5,_16), N(F5,_16), N(A5,_8d), N(F5,_16), N(A5,_2), R(_8),
+  N(G5,_16), N(G5,_16), N(G5,_16), N(C6,_4), N(B5,_16), N(C6,_16), N(D6,_16), N(E6,_4),
+  N(D6,_16), N(E6,_16), N(F6,_16), N(G6,_2d),
+};
+
 #define SONG_AT(title, arr, lo, shift, ms, beat) \
   { title, arr, (uint16_t)sizeof(arr), ms, (uint8_t)((lo) + (shift)), beat }
 
@@ -356,6 +371,7 @@ static const SongDef k_songs[SONG_COUNT] =
   [SONG_DECK_THE_HALLS]     = SONG_AT("Deck the Halls",      k_deck_the_halls,     B4,  17, 125U, 4U),
   [SONG_SANTA_CLAUS]        = SONG_AT("Santa Claus",         k_santa_claus,        B3,  36, 110U, 4U),
   [SONG_BEST_OF_BOTH]       = SONG_AT("Best of Both Worlds", k_best_of_both,       A3,  36, 121U, 4U),
+  [SONG_FANFARE]            = SONG_AT("Golden Fanfare",      k_fanfare,            G4,  17, 95U,  4U),
 };
 
 /* Titles for every id, also the ones left out (no data: song_def NULL). */
@@ -363,7 +379,7 @@ static const char *const k_titles[SONG_COUNT] =
 {
   "Lonely Day", "Happy Birthday", "Jingle Bells", "We Wish You", "Last Christmas",
   "Carol of the Bells", "All I Want", "Feliz Navidad", "Deck the Halls", "Let It Snow",
-  "Santa Claus", "Best of Both Worlds",
+  "Santa Claus", "Best of Both Worlds", "Golden Fanfare",
 };
 
 /* New Year rotation, in the priority order. */

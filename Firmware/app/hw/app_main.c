@@ -38,7 +38,7 @@ static const char *const k_pp_name[]    = { "stay", "charge-screen", "goodnight"
 static const char *const k_vol_name[]   = { "low", "medium", "high" };
 static const char *const k_scr_name[UI_SCR_COUNT] = {
   "home", "menu", "music", "playing", "brightness", "low-notice", "empty-icon",
-  "please-charge", "charging", "clock-error", "clock-fix", "goodnight", "show", "sound" };
+  "please-charge", "charging", "clock-error", "clock-fix", "goodnight", "show", "sound", "about" };
 #define NAME(t, i) (((uint32_t)(i) < (sizeof(t) / sizeof((t)[0]))) ? (t)[(i)] : "?")
 #endif
 

@@ -272,9 +272,13 @@ TEST(music_catalogue_songs_are_sane)
     }
     uint32_t ms = len16 * d->sixteenth_ms;
     CHECK_EQ_INT(ms, song_length_ms((SongId)i));
-    /* every song between 15 s and 3 minutes */
-    if ((ms < 15000U) || (ms > 180000U)) { printf("  %s: %u ms\n", d->title, (unsigned)ms); }
-    CHECK(ms >= 15000U && ms <= 180000U);
+    /* every song between 15 s and 3 minutes; the golden fanfare 4..8 s */
+    if (i == (int)SONG_FANFARE) { CHECK(ms >= 4000U && ms <= 8000U); }
+    else
+    {
+      if ((ms < 15000U) || (ms > 180000U)) { printf("  %s: %u ms\n", d->title, (unsigned)ms); }
+      CHECK(ms >= 15000U && ms <= 180000U);
+    }
     /* the buzzer is resonant at 4 kHz: stay in 1..4.5 kHz */
     if ((lo < 1000U) || (hi > 4500U)) { printf("  %s: %u..%u Hz\n", d->title, lo, hi); }
     CHECK(lo >= 1000U);

@@ -69,6 +69,12 @@ with the other settings.
   contrast for fades through `UiOutput.set_contrast`, and reports the New Year song pick in
   `UiOutput.xmas_song_set` so the app can store it.
 
+* About page: `CFG_OWNER_NAME` in `config.h`; the version is `FW_VERSION` in `version.c` (bump
+  it per release). The Makefile rebuilds `version.c` on every build with `git describe --dirty`
+  as `FW_GIT_REV`, so build after committing to get a clean revision on the page.
+* Golden birthday: `CFG_GOLDEN_AGE` (= the birth day, 20). `show.c` adds the `B_GOLD` scene,
+  the frog gets `FROG_CROWN` (drawn by `art_crown`) and `SONG_FANFARE` plays (not in the menu).
+
 ## Clock and calendar notes
 
 * The RV-3028 keeps Georgian local time. `make settime` resets the board over SWD (so it is awake),

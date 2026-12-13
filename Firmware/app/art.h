@@ -49,6 +49,10 @@ void art_curve(Canvas *c, int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_
 /* Small shapes used by the effects. size 1..4. */
 void art_heart(Canvas *c, int16_t cx, int16_t cy, int16_t size, Ink ink);
 void art_star(Canvas *c, int16_t cx, int16_t cy, int16_t size, Ink ink);
+/* A crown with three points and three jewels, with a black outline; the
+ * band's bottom centred on (cx, base_y), num/den of full size (full size is
+ * 25 wide and 16 tall). */
+void art_crown(Canvas *c, int16_t cx, int16_t base_y, uint8_t num, uint8_t den);
 
 /* Big rounded digits for the age and the year: each glyph is a 5x7 grid of
  * cells, drawn as blobs of `cell` pixels with a black outline so they stay

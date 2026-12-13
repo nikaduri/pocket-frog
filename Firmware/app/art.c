@@ -182,6 +182,64 @@ void art_heart(Canvas *c, int16_t cx, int16_t cy, int16_t size, Ink ink)
   }
 }
 
+/* Crown shape in local units: x -12..12, y 0 (band bottom) up to 15. */
+static bool crown_in(int32_t lx, int32_t ly)
+{
+  static const int8_t k_cx[3] = { -9, 0, 9 }, k_h[3] = { 10, 13, 10 };
+  uint8_t i;
+  if ((ly < 0) || (lx < -12) || (lx > 12)) { return false; }
+  if (ly <= 4) { return true; }                          /* the band */
+  for (i = 0; i < 3U; i++)
+  {
+    int32_t dx = lx - k_cx[i], dy = ly - (k_h[i] + 1);
+    if ((ly <= k_h[i]) && (((dx < 0) ? -dx : dx) <= (4 * (k_h[i] - ly)) / (k_h[i] - 4))) { return true; }
+    if ((dx * dx + dy * dy) <= 2) { return true; }      /* ball on the tip */
+  }
+  return false;
+}
+
+static bool crown_at(int16_t px, int16_t py, int16_t cx, int16_t base_y, uint8_t num, uint8_t den)
+{
+  int32_t lx = ((int32_t)(px - cx) * den + ((px >= cx) ? num / 2 : -(int32_t)num / 2)) / num;
+  int32_t ly = ((int32_t)(base_y - py) * den + num / 2) / num;
+  return crown_in(lx, ly);
+}
+
+void art_crown(Canvas *c, int16_t cx, int16_t base_y, uint8_t num, uint8_t den)
+{
+  int16_t x, y, w, h;
+  if ((num == 0U) || (den == 0U)) { return; }
+  w = (int16_t)((13 * num) / den + 2);
+  h = (int16_t)((16 * num) / den + 2);
+  for (y = (int16_t)(base_y - h); y <= base_y + 1; y++)
+  {
+    for (x = (int16_t)(cx - w); x <= cx + w; x++)
+    {
+      if (crown_at(x, y, cx, base_y, num, den)) { art_px(c, x, y, INK_WHITE); }
+      else if (crown_at((int16_t)(x - 1), y, cx, base_y, num, den) || crown_at((int16_t)(x + 1), y, cx, base_y, num, den) ||
+               crown_at(x, (int16_t)(y - 1), cx, base_y, num, den) || crown_at(x, (int16_t)(y + 1), cx, base_y, num, den))
+      {
+        art_px(c, x, y, INK_BLACK);                      /* outline */
+      }
+    }
+  }
+  /* jewels on the band, and a line along its top */
+  {
+    int16_t jy = (int16_t)(base_y - (2 * num + den / 2) / den);
+    int16_t jx = (int16_t)((6 * num + den / 2) / den);
+    int16_t ty = (int16_t)(base_y - (5 * num + den / 2) / den);
+    art_px(c, (int16_t)(cx - jx), jy, INK_BLACK);
+    art_px(c, cx, jy, INK_BLACK);
+    art_px(c, (int16_t)(cx + jx), jy, INK_BLACK);
+    if (num * 2U >= den) { art_px(c, cx, (int16_t)(jy - 1), INK_BLACK); art_px(c, cx, (int16_t)(jy + 1), INK_BLACK); }
+    for (x = (int16_t)(cx - w + 2); x <= cx + w - 2; x++)
+    {
+      if (crown_at(x, ty, cx, base_y, num, den) && !crown_at(x, (int16_t)(ty - 1), cx, base_y, num, den)) { continue; }
+      if (crown_at(x, ty, cx, base_y, num, den) && ((x - cx) % 2 == 0)) { art_px(c, x, ty, INK_BLACK); }
+    }
+  }
+}
+
 void art_star(Canvas *c, int16_t cx, int16_t cy, int16_t size, Ink ink)
 {
   int16_t i;

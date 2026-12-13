@@ -57,6 +57,7 @@ typedef enum
   UI_SCR_GOODNIGHT,
   UI_SCR_SHOW,
   UI_SCR_SOUND,          /* volume and interaction sounds */
+  UI_SCR_ABOUT,          /* whose frog it is, firmware, device */
   UI_SCR_COUNT,
 } UiScreen;
 
@@ -68,6 +69,7 @@ typedef enum
   UI_MENU_BRIGHTNESS,
   UI_MENU_HOME,
   UI_MENU_SOUND,         /* shown after Brightness */
+  UI_MENU_ABOUT,         /* after Sound, before Home */
 } UiMenuItem;
 
 /* Read-only snapshot the app passes in every frame. */

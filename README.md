@@ -39,11 +39,13 @@ firmware is register-level C with no HAL, plus about 250 host unit tests.
 |---|---|
 | **Sleeps** | Between wakes the MCU is in Shutdown (about 16 nA). Only BTN1 and the RTC can wake it. |
 | **Birthday show** | At 00:00 on the birthday the RV-3028 alarm wakes the board for a ~45 s show: a candle in the dark, the frog carries in the cake, Happy Birthday while it claps, the age counts up with sparkles and confetti, the candle is blown out, and the frog hugs the number. There is no text, only pictures and the number. |
+| **Golden birthday** | On the birthday where the age matches the day the show runs 14 s longer: the number rises into the yellow band, the party hat comes off and a crown floats down onto the frog to a short fanfare, then golden light streams out, gold coins rain and gold fireworks burst. The frog wears the crown on the home screen all that day. |
 | **New Year show** | Wakes at 23:59:54 on December 31st and counts 3, 2, 1 on the last three real seconds (synced to the RTC), then at 00:00:00 fireworks (rockets, rings, stars, hearts), the new year bursts out of a rocket, then a random Christmas song with the frog in a party hat waving a sparkler. A replay on January 1st (BTN1 or Party) skips the countdown and opens on the fireworks. |
 | **Replay** | A BTN1 wake on the day of an event replays the whole show, and on that day Menu > Party plays it again. |
 | **Home** | The frog idles with random moves: blinking, hello, singing, sneezing, napping and more. BTN2 boops it, and each boop picks one of eight reactions (hearts, giggle, wink, dizzy, shy...) with a giggle sound. |
 | **Music** | Songs on the buzzer, with a now-playing screen, progress bar and a dancing frog in headphones that bows at the end. |
 | **Sound** | Volume Low / Medium / High, and a switch that mutes the button clicks and the boop giggle. Saved. |
+| **About** | Three pages: "This frog belongs to ...", the firmware version, git revision and build date, and the battery, clock state and board. |
 | **Brightness** | Low / Medium / High with a live preview. Saved. It is locked to Low on a low battery. |
 | **Battery** | A gauge in the status bar. On USB, an animated charging screen dims after 30 s. Below the low threshold the frog warns you once and sleeps after 10 s. At 0 % it shows "please charge" and shuts down. |
 | **Sleep** | After 30 s without a press the frog yawns, the screen fades and the board shuts down. Holding BTN2 on the home screen does the same right away. |

@@ -46,6 +46,13 @@ $(BUILD)/%.o: %.s
 	@mkdir -p $(dir $@)
 	$(CC) $(CPU) -c $< -o $@
 
+# version.c carries the git revision and the build date: rebuilt every time.
+FW_REV := $(shell git describe --always --dirty --abbrev=7 2>/dev/null || echo unknown)
+$(BUILD)/app/version.o: CFLAGS += -DFW_GIT_REV='"$(FW_REV)"'
+$(BUILD)/app/version.o: FORCE
+FORCE:
+.PHONY: FORCE
+
 $(BUILD)/$(TARGET).elf: $(OBJS) $(LDSCRIPT)
 	$(CC) $(OBJS) $(LDFLAGS) -o $@
 

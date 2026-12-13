@@ -273,3 +273,87 @@ TEST(show_new_year_sync_moves_midnight_to_the_real_tick)
   show_sync_midnight(&r.show, 0U, 6000U);                 /* after midnight: no change */
   CHECK_EQ_INT(len - 100U, show_length_ms(&r.show));
 }
+
+/* ------------------------------------------------------------ golden birthday */
+TEST(show_golden_birthday_only_at_24_adds_the_golden_scene)
+{
+  Rig r;
+  uint32_t plain, golden;
+  CHECK_EQ_INT(20, CFG_GOLDEN_AGE);
+  rig_start(&r, EVENT_BIRTHDAY, 19U, 1U, 0U);
+  plain = show_length_ms(&r.show);
+  CHECK(!show_is_golden(&r.show));
+  rig_start(&r, EVENT_BIRTHDAY, 21U, 1U, 0U);
+  CHECK_EQ_INT(plain, show_length_ms(&r.show));
+  rig_start(&r, EVENT_NEW_YEAR, 24U, 1U, 0U);
+  CHECK(!show_is_golden(&r.show));
+  rig_start(&r, EVENT_BIRTHDAY, 20U, 1U, 0U);
+  golden = show_length_ms(&r.show);
+  CHECK(show_is_golden(&r.show));
+  CHECK_EQ_INT(plain + 14000U, golden);
+  CHECK(golden <= 65000U);
+}
+
+TEST(show_golden_birthday_crowns_the_frog_to_a_fanfare)
+{
+  Rig r;
+  uint32_t gold;
+  rig_start(&r, EVENT_BIRTHDAY, 20U, 5U, 0U);
+  gold = show_length_ms(&r.show) - 14000U;              /* golden scene start */
+  step(&r, 0U, gold + 1900U);
+  CHECK_EQ_INT(0, r.frog.outfit);                       /* the party hat is off, the crown falling */
+  CHECK(!(r.frog.outfit & FROG_CROWN));
+  CHECK_EQ_INT(FROG_ACT_LOOKUP, r.frog.action);
+  step(&r, gold + 1920U, gold + 2100U);
+  CHECK(r.frog.outfit & FROG_CROWN);
+  CHECK(mp_is_playing(&r.mp));                          /* the fanfare */
+  CHECK(song_length_ms(SONG_FANFARE) >= 4000U);
+  step(&r, gold + 2101U, gold + 3500U);
+  CHECK_EQ_INT(FROG_ACT_DANCE, r.frog.action);
+  /* every moment of the golden scene draws plenty */
+  for (uint32_t t = gold; t < gold + 14000U; t += 250U)
+  {
+    frame_hash(&r, t);
+    CHECK(lit() > 200);
+  }
+  step(&r, gold + 3501U, gold + 14100U);
+  CHECK(!show_running(&r.show));
+  CHECK_EQ_INT(FROG_CROWN, r.frog.outfit);              /* keeps the crown for the day */
+}
+
+TEST(show_golden_birthday_age_goes_into_the_yellow_band)
+{
+  Rig r;
+  uint32_t gold;
+  Canvas c;
+  int top = 0;
+  rig_start(&r, EVENT_BIRTHDAY, 20U, 5U, 0U);
+  gold = show_length_ms(&r.show) - 14000U;
+  step(&r, 0U, gold + 1500U);
+  gfx_init(&c, s_fb); gfx_clear(&c);
+  show_draw(&r.show, &c, gold + 1500U);
+  for (int y = 0; y < 16; y++) { for (int x = 48; x < 80; x++) { top += (s_fb[x + (y / 8) * 128] >> (y & 7)) & 1; } }
+  CHECK(top > 40);
+  /* and no digit pixel straddles the split: row 16 is clear across the age */
+  for (int x = 50; x < 78; x++) { CHECK_EQ_INT(0, s_fb[x + 2 * 128] & 1); }
+}
+
+TEST(show_dump_golden_frames)
+{
+  Rig r;
+  uint32_t g;
+  rig_start(&r, EVENT_BIRTHDAY, 20U, 7U, 0U);
+  g = show_length_ms(&r.show) - 14000U;
+  step(&r, 0, g + 1200);    dump(&r, g + 1200, "g1_crown_falls");
+  step(&r, g + 1201, g + 2200); dump(&r, g + 2200, "g2_crowned");
+  step(&r, g + 2201, g + 5000); dump(&r, g + 5000, "g3_rays");
+  step(&r, g + 5001, g + 9000); dump(&r, g + 9000, "g4_heart");
+  step(&r, g + 9001, g + 13000); dump(&r, g + 13000, "g5_wave");
+  CHECK(true);
+}
+
+TEST(show_anim_dump_golden)
+{
+  if (getenv("SHOW_ANIM") == NULL) { return; }
+  anim_show(EVENT_BIRTHDAY, 20U, "golden");
+}

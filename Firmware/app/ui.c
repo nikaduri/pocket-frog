@@ -11,12 +11,15 @@
 #include "ui.h"
 #include "rng.h"
 #include "power_policy.h"
+#include "version.h"
+#include "config.h"
 #include <string.h>
 
 /* ------------------------------------------------------------ state */
 
 #define NO_SCREEN   UI_SCR_COUNT    /* "black": the wake-up fade starts from it */
-#define MENU_MAX    5U
+#define MENU_MAX    6U
+#define ABOUT_PAGES 3U              /* owner, firmware, device */
 #define SOUND_ROWS  3U              /* Volume, Clicks, Back */
 #define SB_H        CFG_STATUSBAR_H
 #define HINT_Y      57
@@ -96,6 +99,7 @@ static void open_menu(Ui *u, const UiEnv *env, UiMenuItem select, uint32_t now)
   s->menu_items[s->menu_count++] = UI_MENU_MUSIC;
   s->menu_items[s->menu_count++] = UI_MENU_BRIGHTNESS;
   s->menu_items[s->menu_count++] = UI_MENU_SOUND;
+  s->menu_items[s->menu_count++] = UI_MENU_ABOUT;
   s->menu_items[s->menu_count++] = UI_MENU_HOME;
   s->menu_sel = 0U;
   for (uint8_t i = 0; i < s->menu_count; i++) { if (s->menu_items[i] == (uint8_t)select) { s->menu_sel = i; } }
@@ -273,6 +277,10 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
             s->list_sel = 0U; s->list_prev = 0U;
             go(u, UI_SCR_SOUND, now_ms);
             break;
+          case UI_MENU_ABOUT:
+            s->list_sel = 0U; s->anim_ms = now_ms;
+            go(u, UI_SCR_ABOUT, now_ms);
+            break;
           default:                 go(u, UI_SCR_HOME, now_ms); break;
         }
       }
@@ -308,6 +316,11 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
         s->snd_click = !s->snd_click;
         s->pending_sound = true;
       }
+      break;
+
+    case UI_SCR_ABOUT:
+      if (ev == BTN_NEXT) { s->list_sel = (uint8_t)((s->list_sel + 1U) % ABOUT_PAGES); s->anim_ms = now_ms; }
+      else { open_menu(u, env, UI_MENU_ABOUT, now_ms); }
       break;
 
     case UI_SCR_PLAYING:
@@ -486,6 +499,7 @@ void ui_update(Ui *u, const UiEnv *env, UiOutput *out, uint32_t now_ms)
   if (s->screen != UI_SCR_SHOW)
   {
     outfit = (env->today != EVENT_NONE) ? FROG_HAT : 0U;
+    if ((env->today == EVENT_BIRTHDAY) && (env->show_number == CFG_GOLDEN_AGE)) { outfit = FROG_CROWN; }
     if (s->screen == UI_SCR_PLAYING) { outfit |= FROG_HEADPHONES; }
     if (u->frog->outfit != outfit) { frog_set_outfit(u->frog, outfit); }
     if ((s->screen == UI_SCR_HOME) &&
@@ -622,6 +636,18 @@ static void icon_speaker(Canvas *c, int16_t cx, int16_t cy, uint8_t waves, GfxCo
     gfx_pixel(c, ax, (int16_t)(cy + r), col);
   }
 }
+
+/* Heart, about 15 x 13 px around cx, cy. */
+static void icon_heart(Canvas *c, int16_t cx, int16_t cy, GfxColor col)
+{
+  gfx_fill_circle(c, (int16_t)(cx - 4), (int16_t)(cy - 2), 4, col);
+  gfx_fill_circle(c, (int16_t)(cx + 4), (int16_t)(cy - 2), 4, col);
+  for (int16_t i = 0; i < 8; i++) { gfx_hline(c, (int16_t)(cx - 8 + i), (int16_t)(cy + i), (int16_t)(17 - 2 * i), col); }
+}
+
+/* Small 7 x 6 heart (About page). */
+static const uint8_t k_heart_data[] = { 0x6C, 0xFE, 0xFE, 0x7C, 0x38, 0x10 };
+static const Bitmap  k_heart = { 7, 6, 0U, k_heart_data, NULL };
 
 static void icon_frog_face(Canvas *c, int16_t cx, int16_t cy, GfxColor col)
 {
@@ -784,6 +810,7 @@ static const char *menu_name(uint8_t item)
     case UI_MENU_MUSIC:      return "Music";
     case UI_MENU_BRIGHTNESS: return "Brightness";
     case UI_MENU_SOUND:      return "Sound";
+    case UI_MENU_ABOUT:      return "About";
     default:                 return "Home";
   }
 }
@@ -798,6 +825,7 @@ static void draw_menu_icon(Canvas *c, uint8_t item, int16_t cx, int16_t cy, GfxC
     case UI_MENU_MUSIC:      icon_notes(c, cx, cy, col); break;
     case UI_MENU_BRIGHTNESS: icon_sun(c, cx, cy, 4, col); break;
     case UI_MENU_SOUND:      icon_speaker(c, cx, cy, 2U, col); break;
+    case UI_MENU_ABOUT:      icon_heart(c, cx, cy, col); break;
     default:                 icon_frog_face(c, cx, (int16_t)(cy + 1), col); break;
   }
 }
@@ -1074,6 +1102,58 @@ static void draw_clock_fix(const UiState *s, const UiEnv *env, Canvas *c)
   draw_hints(c, "+1 min", "-1 min");
 }
 
+/* "87%" */
+static void pct_str(char *p, uint8_t v)
+{
+  if (v > 100U) { v = 100U; }
+  if (v >= 100U) { *p++ = '1'; *p++ = '0'; *p++ = '0'; }
+  else { if (v >= 10U) { *p++ = (char)('0' + v / 10U); } *p++ = (char)('0' + v % 10U); }
+  *p++ = '%'; *p = '\0';
+}
+
+static void about_row(Canvas *c, int16_t y, const char *label, const char *value)
+{
+  (void)gfx_text(c, 6, y, &FONT_SMALL, label, W);
+  (void)gfx_text(c, (int16_t)(122 - gfx_text_width(&FONT_SMALL, value)), y, &FONT_SMALL, value, W);
+}
+
+static void draw_about(const UiState *s, const UiEnv *env, Canvas *c, uint32_t now)
+{
+  char pct[5];
+  switch (s->list_sel)
+  {
+    case 0U:
+    {
+      /* whose frog it is, the hearts beating */
+      int16_t w = gfx_text_width(&FONT_MEDIUM, CFG_OWNER_NAME);
+      bool beat = ((now / 400U) % 3U) == 0U;
+      (void)gfx_text_center(c, 64, 19, &FONT_SMALL, "This frog belongs to", W);
+      (void)gfx_text_center(c, 64, 31, &FONT_MEDIUM, CFG_OWNER_NAME, W);
+      gfx_bitmap(c, (int16_t)(64 - w / 2 - 12 - (beat ? 1 : 0)), 34, &k_heart, W, false);
+      gfx_bitmap(c, (int16_t)(64 + w / 2 + 5 + (beat ? 1 : 0)), 34, &k_heart, W, false);
+      break;
+    }
+    case 1U:
+      about_row(c, 19, "Firmware", fw_version());
+      about_row(c, 29, "Build", fw_git_rev());
+      about_row(c, 39, "Date", fw_build_date());
+      break;
+    default:
+      pct_str(pct, env->battery_percent);
+      about_row(c, 19, (env->battery_state == BATT_CHARGING) ? "Charging" : "Battery",
+                (env->battery_state == BATT_FULL) ? "Full" : pct);
+      about_row(c, 29, "Clock", env->clock_trusted ? "OK" : "Not set");
+      about_row(c, 39, "Board", "STM32U031");
+      break;
+  }
+  for (uint8_t i = 0; i < ABOUT_PAGES; i++)
+  {
+    int16_t x = (int16_t)(58 + i * 6);
+    if (i == s->list_sel) { gfx_fill_circle(c, x, 51, 1, W); } else { gfx_pixel(c, x, 51, W); }
+  }
+  draw_hints(c, "next", "back");
+}
+
 static void draw_screen(const Ui *u, const UiEnv *env, Canvas *c, uint8_t scr, uint32_t now)
 {
   const UiState *s = cst(u);
@@ -1089,6 +1169,7 @@ static void draw_screen(const Ui *u, const UiEnv *env, Canvas *c, uint8_t scr, u
     case UI_SCR_PLAYING:       draw_playing(u, s, c, now); break;
     case UI_SCR_BRIGHTNESS:    draw_status(c, env, "Brightness", now); draw_brightness(s, env, c); break;
     case UI_SCR_SOUND:         draw_status(c, env, "Sound", now); draw_sound(s, c, now); break;
+    case UI_SCR_ABOUT:         draw_status(c, env, "About", now); draw_about(s, env, c, now); break;
     case UI_SCR_LOW_NOTICE:    draw_low_notice(u, c, now); break;
     case UI_SCR_EMPTY_ICON:    draw_empty_icon(c); break;
     case UI_SCR_PLEASE_CHARGE: draw_please_charge(u, c, now); break;
