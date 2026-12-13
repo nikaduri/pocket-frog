@@ -32,6 +32,7 @@ import time
 MAGIC = 0x54494D45            # "TIME", SETTIME_MAGIC
 UTC_OFFSET_MIN = 240          # CFG_UTC_OFFSET_MIN: Georgia, UTC+4
 MIN_YEAR, MAX_YEAR = 2026, 2099
+BIRTHDAY_MONTH, BIRTHDAY_DAY = 12, 20   # CFG_BIRTHDAY_MONTH / _DAY
 NTP_SERVERS = ["pool.ntp.org", "time.google.com", "time.cloudflare.com", "time.windows.com"]
 NTP_EPOCH = 2208988800        # 1900-01-01 to 1970-01-01
 CLI_DEFAULT = r"C:\Program Files\STMicroelectronics\STM32Cube\STM32CubeProgrammer\bin\STM32_Programmer_CLI.exe"
@@ -146,6 +147,8 @@ def main():
     ap.add_argument("--no-ntp", action="store_true", help="trust the PC clock")
     ap.add_argument("--dry-run", action="store_true", help="show what would be written")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--demo", choices=["birthday", "newyear"],
+                    help="watch a show: set the clock to 8 s before its midnight (run plain settime afterwards)")
     a = ap.parse_args()
 
     if a.self_test:
@@ -164,12 +167,38 @@ def main():
         return
 
     cli = find_cli(a.cli)
+    demo = None
+    if a.demo:
+        year = to_georgia(now_utc()).year
+        if a.demo == "birthday":
+            demo = dt.datetime(year, BIRTHDAY_MONTH, BIRTHDAY_DAY) - dt.timedelta(seconds=8)
+        else:
+            demo = dt.datetime(year, 12, 31, 23, 59, 52)
+    if demo is not None and not a.no_reset:
+        # A reset on an event day replays that day's show, which would then
+        # hide the next midnight: only reset if the frog is asleep.
+        rc, _ = run_cli(cli, "-r32", f"0x{addr:08X}", "4")
+        a.no_reset = (rc == 0)
     if not a.no_reset:
         print("waking the board (hardware reset over SWD)...")
         r = subprocess.run([cli, "-c", "port=SWD", "mode=UR", "-hardRst"], capture_output=True, text=True)
         if r.returncode != 0:
             sys.exit("reset failed:\n" + (r.stdout + r.stderr)[-800:])
         time.sleep(1.5)
+
+    if demo is not None:
+        w = mailbox_words(demo)
+        rc, out = run_cli(cli, "-w32", f"0x{addr + 4:08X}", f"0x{w[1]:08X}", f"0x{w[2]:08X}", f"0x{w[3]:08X}",
+                          "-w32", f"0x{addr:08X}", f"0x{w[0]:08X}")
+        if rc != 0:
+            sys.exit("write failed:\n" + out[-800:])
+        time.sleep(0.5)
+        if read_word(cli, addr) != 0:
+            run_cli(cli, "-w32", f"0x{addr:08X}", "0x00000000")
+            sys.exit("the firmware did not take the request (asleep?). Press BTN1 and run again.")
+        print(f"clock set to {demo:%Y-%m-%d %H:%M:%S}: the {a.demo} show starts in about 8 s.")
+        print("Afterwards put the real time back with: make settime")
+        return
 
     # How long a hot-plug run takes (connect, access, disconnect).
     runs = []

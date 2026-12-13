@@ -266,6 +266,12 @@ mailbox, and the script reads that back to confirm. The first run also sets
 up the coin-cell backup and turns CLKOUT off. Use `--no-reset` if the frog is
 already awake.
 
+To watch a show without waiting a year, run
+`python tools/settime.py --demo birthday` (or `--demo newyear`). It sets the
+clock to 8 s before that midnight, and the frog starts the show by itself
+exactly as it will on the night. Run `make settime` afterwards to put the
+real time back.
+
 ## UART log
 
 With the default build the frog talks while it is awake. Connect a 3.3 V
