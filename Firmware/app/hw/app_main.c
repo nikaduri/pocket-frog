@@ -106,6 +106,21 @@ static void fill_env(UiEnv *e)
   e->brightness_locked = (e->battery_state == BATT_LOW);
   e->brightness        = e->brightness_locked ? BRIGHT_LOW : s_settings.brightness;
   e->last_xmas_song    = s_settings.last_xmas_song;
+  e->live_event        = EVENT_NONE;
+  e->live_number       = 0U;
+  e->live_countdown_ms = 0U;
+  if (clock_event_now(&s_clock, &e->live_event))
+  {
+    if (e->live_event == EVENT_NEW_YEAR)
+    {
+      e->live_countdown_ms = clock_ms_to_new_year(&s_clock);
+      e->live_number = (uint16_t)(e->now.year + ((e->live_countdown_ms > 0U) ? 1U : 0U));
+      /* the read second is somewhere in its second: assume the middle */
+      if (e->live_countdown_ms >= 500U) { e->live_countdown_ms -= 500U; }
+    }
+    else if (!clock_age(&s_clock, &age)) { e->live_event = EVENT_NONE; }
+    else { e->live_number = age; }
+  }
   e->volume            = s_settings.volume;
   e->click_sound       = s_settings.click_sound;
 }
@@ -168,7 +183,8 @@ int main(void)
   fill_env(&env);
   set_contrast(gfx_contrast_for((uint8_t)env.brightness));
   ui_init(&s_ui, &s_frog, &s_music, &s_show,
-          app_choose_start(wake, cw, env.battery_state, env.clock_trusted, env.today),
+          app_choose_start(wake, cw, env.battery_state, env.clock_trusted,
+                           (env.live_event != EVENT_NONE) ? env.live_event : env.today),
           &env, rng_next(&seed), now);
   next_second = now + 1000U;
   last_screen = ui_screen(&s_ui);
@@ -190,6 +206,21 @@ int main(void)
       log_time(ok ? "settime" : "settime FAILED", &set_to);
     }
 
+    /* Live New Year countdown: read the RTC every frame to catch the exact
+     * second tick, so 3-2-1 lands on the real seconds and the fireworks on
+     * 00:00:00 (about a frame late at most). */
+    if ((ui_screen(&s_ui) == UI_SCR_SHOW) && (env.live_countdown_ms > 0U) && (env.live_countdown_ms <= 70000U))
+    {
+      uint8_t sec_before = clock_now(&s_clock)->second;
+      (void)clock_refresh(&s_clock);
+      if (clock_is_trusted(&s_clock) && (clock_now(&s_clock)->second != sec_before))
+      {
+        uint32_t ms = clock_ms_to_new_year(&s_clock);
+        ui_show_sync_midnight(&s_ui, ms, now);
+        APP_LOG("[show] tick, %lu ms to midnight\n", (unsigned long)ms);
+      }
+    }
+
     if ((int32_t)(now - next_second) >= 0)
     {
       next_second += 1000U;
@@ -205,8 +236,8 @@ int main(void)
     }
     fill_env(&env);
 
-    /* midnight of an event day passed while awake: the show starts now */
-    if (clock_event_began(&s_clock, &began) && (began == env.today))
+    /* an event start passed while awake: the live show starts now */
+    if (clock_event_began(&s_clock, &began) && (began == env.live_event))
     {
       APP_LOG("[event] began, show\n");
       ui_event_began(&s_ui, &env, now);

@@ -110,9 +110,12 @@ ClockStatus clock_refresh(Clock *c)
   {
     DateTime start;
     EventKind k;
-    /* An event start in (prev, now], and now still on that event's day. */
+    EventKind k2 = EVENT_NONE;
+    /* An event start in (prev, now], and now still in that event (its day,
+     * or the New Year seconds before midnight). */
     if (cal_next_event(&c->prev, &start, &k) && (dt_compare(&start, &t) <= 0) &&
-        (cal_event_today(&t) == k))
+        ((cal_event_today(&t) == k) ||
+         (cal_alarm_wake_is_real(&t, CFG_EVENT_WAKE_GRACE_S, &k2) && (k2 == k))))
     {
       c->began = k;
     }
@@ -137,6 +140,20 @@ bool clock_event_began(Clock *c, EventKind *kind)
 EventKind clock_today_event(const Clock *c)
 {
   return clock_is_trusted(c) ? cal_event_today(&c->now) : EVENT_NONE;
+}
+
+bool clock_event_now(const Clock *c, EventKind *kind)
+{
+  return clock_is_trusted(c) && cal_alarm_wake_is_real(&c->now, CFG_EVENT_WAKE_GRACE_S, kind);
+}
+
+uint32_t clock_ms_to_new_year(const Clock *c)
+{
+  const DateTime *n = &c->now;
+  uint32_t sod;
+  if (!clock_is_trusted(c) || (n->month != 12U) || (n->day != 31U)) { return 0U; }
+  sod = ((uint32_t)n->hour * 3600UL) + ((uint32_t)n->minute * 60UL) + n->second;
+  return (86400UL - sod) * 1000UL;
 }
 
 bool clock_age(const Clock *c, uint8_t *age)
@@ -194,7 +211,9 @@ static int arm(Clock *c, bool poll, bool touch_countdown)
     (void)dt_to_seconds(&start, &s_start);
     delta = s_start - s_now;                       /* > 0: start is strictly after now */
 
-    if (touch_countdown && !poll && (delta <= CFG_EVENT_NEAR_S))
+    /* The alarm fires at the start's minute (seconds 00); a start with
+     * seconds (New Year, 23:59:54) is reached by the countdown from there. */
+    if (touch_countdown && !poll && (delta <= (uint32_t)start.second + CFG_EVENT_NEAR_S))
     {
       /* Countdown N fires no earlier than N-1 s after it starts (the chip:
        * N .. N + 15.6 ms), and the true time is at most `delta` s before the

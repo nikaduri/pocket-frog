@@ -77,6 +77,9 @@ typedef struct
   BattState  battery_state;
   EventKind  today;              /* EVENT_NONE when the clock is not trusted */
   uint16_t   show_number;        /* age or year for today's event */
+  EventKind  live_event;         /* an event started < CFG_EVENT_WAKE_GRACE_S ago (clock_event_now) */
+  uint16_t   live_number;        /*   its age or year */
+  uint32_t   live_countdown_ms;  /*   New Year before midnight: ms to midnight, else 0 */
   bool       clock_trusted;
   DateTime   now;                /* for the hidden clock fix screen only */
   Brightness brightness;
@@ -121,11 +124,14 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms);
 /* The power policy's decision (PP_CHARGE_SCREEN, PP_GOODNIGHT, ...). Returns
  * false when the UI cannot act on it now (busy); call pp_refused() then. */
 bool ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms);
-/* Midnight of an event day passed while awake (clock_event_began): start
- * today's show from whatever screen is up (a song stops, the goodnight
- * fade is cancelled), except on the empty-battery screens. env->today and
- * env->show_number must already be the new day's. */
+/* An event start passed while awake (clock_event_began): start the live
+ * show from whatever screen is up (a song stops, the goodnight fade is
+ * cancelled), except on the empty-battery screens. env->live_* must
+ * already describe it. A show started while env->live_event is set is the
+ * live one (New Year with its 3-2-1); otherwise it is a replay of today's. */
 void ui_event_began(Ui *u, const UiEnv *env, uint32_t now_ms);
+/* Live New Year: the RTC second just ticked, midnight is ms away. */
+void ui_show_sync_midnight(Ui *u, uint32_t ms_to_midnight, uint32_t now_ms);
 void ui_update(Ui *u, const UiEnv *env, UiOutput *out, uint32_t now_ms);
 void ui_draw(const Ui *u, const UiEnv *env, Canvas *c, uint32_t now_ms);
 

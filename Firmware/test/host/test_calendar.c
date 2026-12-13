@@ -84,11 +84,13 @@ TEST(calendar_every_day_event_age_and_next)
           CHECK_EQ_INT(oa >= 18, ok);
           CHECK_EQ_INT(ok ? oa : 200, age);
 
-          /* next event strictly after now */
-          if ((m < 12) || (d < 20)) { want = mk(y, 12, 20, 0, 0, 0); }
-          else                      { want = mk(y + 1, 1, 1, 0, 0, 0); }
+          /* next event start strictly after now: the birthday at 00:00, New
+           * Year on Dec 31 at 23:59:54 (its day, Jan 1, must be in range) */
+          if ((m < 12) || (d < 20))                       { want = mk(y, 12, 20, 0, 0, 0); }
+          else if ((d < 31) || (hms[k][0] < 23))          { want = mk(y, 12, 31, 23, 59, 60 - (int)CFG_NEWYEAR_LEAD_S); }
+          else                                            { want = mk(y + 1, 12, 20, 0, 0, 0); }
           ok = cal_next_event(&now, &start, &kind);
-          if (want.year > 2099)
+          if ((want.year > 2099) || ((want.month == 12) && (want.day == 31) && (y == 2099)))
           {
             CHECK(!ok);
           }
@@ -96,7 +98,7 @@ TEST(calendar_every_day_event_age_and_next)
           {
             CHECK(ok);
             CHECK(same(&start, &want));
-            CHECK_EQ_INT((want.month == 12) ? EVENT_BIRTHDAY : EVENT_NEW_YEAR, kind);
+            CHECK_EQ_INT((want.day == 20) ? EVENT_BIRTHDAY : EVENT_NEW_YEAR, kind);
             CHECK(dt_compare(&start, &now) > 0);
           }
         }
@@ -107,8 +109,9 @@ TEST(calendar_every_day_event_age_and_next)
 
 TEST(calendar_event_starting_now_is_not_next)
 {
-  DateTime now = mk(2026, 12, 20, 0, 0, 0), s, want = mk(2027, 1, 1, 0, 0, 0);
+  DateTime now = mk(2026, 12, 20, 0, 0, 0), s, want = mk(2026, 12, 31, 23, 59, 54);
   EventKind k;
+  CHECK_EQ_INT(6, CFG_NEWYEAR_LEAD_S);
   CHECK(cal_next_event(&now, &s, &k));
   CHECK(same(&s, &want)); CHECK_EQ_INT(EVENT_NEW_YEAR, k);
 
@@ -120,9 +123,13 @@ TEST(calendar_event_starting_now_is_not_next)
   CHECK(cal_next_event(&now, &s, &k));
   CHECK(same(&s, &want)); CHECK_EQ_INT(EVENT_BIRTHDAY, k);
 
-  now = mk(2026, 12, 31, 23, 59, 59); want = mk(2027, 1, 1, 0, 0, 0);
+  now = mk(2026, 12, 31, 23, 59, 53); want = mk(2026, 12, 31, 23, 59, 54);
   CHECK(cal_next_event(&now, &s, &k));
   CHECK(same(&s, &want)); CHECK_EQ_INT(EVENT_NEW_YEAR, k);
+
+  now = mk(2026, 12, 31, 23, 59, 54); want = mk(2027, 12, 20, 0, 0, 0);   /* New Year is on */
+  CHECK(cal_next_event(&now, &s, &k));
+  CHECK(same(&s, &want)); CHECK_EQ_INT(EVENT_BIRTHDAY, k);
 }
 
 TEST(calendar_end_of_range_and_bad_input)
@@ -164,9 +171,9 @@ TEST(calendar_alarm_plan)
   DateTime s = mk(2026, 12, 20, 0, 0, 0);
   AlarmPlan p = cal_alarm_plan(&s);
   CHECK_EQ_INT(20, p.date); CHECK_EQ_INT(0, p.hour); CHECK_EQ_INT(0, p.minute);
-  s = mk(2027, 1, 1, 0, 0, 0);
+  s = mk(2026, 12, 31, 23, 59, 54);                 /* New Year: the alarm minute before it */
   p = cal_alarm_plan(&s);
-  CHECK_EQ_INT(1, p.date); CHECK_EQ_INT(0, p.hour); CHECK_EQ_INT(0, p.minute);
+  CHECK_EQ_INT(31, p.date); CHECK_EQ_INT(23, p.hour); CHECK_EQ_INT(59, p.minute);
   s = mk(2030, 7, 9, 13, 45, 0);
   p = cal_alarm_plan(&s);
   CHECK_EQ_INT(9, p.date); CHECK_EQ_INT(13, p.hour); CHECK_EQ_INT(45, p.minute);
@@ -185,21 +192,30 @@ TEST(calendar_alarm_wake_real_vs_monthly_false_alarm)
       {
         int d = dates[i];
         EventKind want = oracle_event(m, d), k = (EventKind)99;
+        /* the event's start: midnight, New Year CFG_NEWYEAR_LEAD_S before it */
+        int32_t lead = (want == EVENT_NEW_YEAR) ? (int32_t)CFG_NEWYEAR_LEAD_S : 0;
         DateTime t = mk(y, m, d, 0, 0, 0);
-        CHECK_EQ_INT(want != EVENT_NONE, cal_alarm_wake_is_real(&t, g, &k));
-        if (want != EVENT_NONE) { CHECK_EQ_INT(want, k); }
-        t = mk(y, m, d, 0, 0, 59);
-        CHECK_EQ_INT(want != EVENT_NONE, cal_alarm_wake_is_real(&t, g, &k));
-        t = mk(y, m, d, 0, 1, 0);                          /* grace is exclusive */
+        bool sane_start = true;
+        REQUIRE(dt_add_seconds(&t, -lead));
+        sane_start = cal_time_is_sane(&t);
+        CHECK_EQ_INT((want != EVENT_NONE) && sane_start, cal_alarm_wake_is_real(&t, g, &k));
+        if ((want != EVENT_NONE) && sane_start) { CHECK_EQ_INT(want, k); }
+        REQUIRE(dt_add_seconds(&t, (int32_t)g - 1));             /* last second of the grace */
+        CHECK_EQ_INT((want != EVENT_NONE) && sane_start, cal_alarm_wake_is_real(&t, g, &k));
+        REQUIRE(dt_add_seconds(&t, 1));                          /* grace is exclusive */
         CHECK(!cal_alarm_wake_is_real(&t, g, &k));
         t = mk(y, m, d, 12, 0, 0);
         CHECK(!cal_alarm_wake_is_real(&t, g, &k));
       }
       {
-        /* the day before an event, one second before midnight */
+        /* one second before midnight: only New Year's live start counts */
         int d = oracle_mdays(y, m);
         EventKind k;
         DateTime t = mk(y, m, d, 23, 59, 59);
+        bool ny = (m == 12) && (y < 2099);
+        CHECK_EQ_INT(ny, cal_alarm_wake_is_real(&t, 3600U, &k));
+        if (ny) { CHECK_EQ_INT(EVENT_NEW_YEAR, k); }
+        t = mk(y, m, d, 23, 59, 59 - (int)CFG_NEWYEAR_LEAD_S);   /* one second before its start */
         CHECK(!cal_alarm_wake_is_real(&t, 3600U, &k));
       }
     }

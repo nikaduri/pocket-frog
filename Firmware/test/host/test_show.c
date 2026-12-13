@@ -18,7 +18,8 @@ static void rig_start(Rig *r, EventKind kind, uint16_t number, uint32_t seed, ui
 {
   frog_init(&r->frog, 99U);
   mp_init(&r->mp, &k_tone);
-  show_start(&r->show, kind, number, 0U, &r->frog, &r->mp, seed, now);
+  /* New Year as live, 4.5 s before midnight (the dumps and timings below) */
+  show_start(&r->show, kind, number, 0U, (kind == EVENT_NEW_YEAR) ? 4500U : 0U, &r->frog, &r->mp, seed, now);
 }
 
 static void step(Rig *r, uint32_t from, uint32_t to)
@@ -85,7 +86,7 @@ TEST(show_new_year_plays_the_picked_christmas_song)
   Rig r;
   frog_init(&r.frog, 1U);
   mp_init(&r.mp, &k_tone);
-  show_start(&r.show, EVENT_NEW_YEAR, 2027U, 0U, &r.frog, &r.mp, 3U, 0U);
+  show_start(&r.show, EVENT_NEW_YEAR, 2027U, 0U, 4500U, &r.frog, &r.mp, 3U, 0U);
   step(&r, 0U, 25000U);
   CHECK_EQ_INT((song_xmas_count() > 0U) ? song_xmas_at(0U) : SONG_JINGLE_BELLS, r.mp.song);
   CHECK_EQ_INT(FROG_ACT_SPARKLER, r.frog.action);
@@ -213,4 +214,62 @@ TEST(show_anim_dump)
   if (getenv("SHOW_ANIM") == NULL) { return; }
   anim_show(EVENT_BIRTHDAY, 18U, "birthday");
   anim_show(EVENT_NEW_YEAR, 2027U, "newyear");
+}
+
+/* ------------------------------------------------------------ live countdown */
+
+static int digit_lit(Rig *r, uint32_t now)
+{
+  /* the 3-2-1 digits are drawn left of the frog, around x 30..70 */
+  Canvas c; int n = 0;
+  gfx_init(&c, s_fb); gfx_clear(&c);
+  show_draw(&r->show, &c, now);
+  for (int y = 20; y < 60; y++) { for (int x = 30; x < 72; x++) { n += (s_fb[x + (y / 8) * 128] >> (y & 7)) & 1; } }
+  return n;
+}
+
+TEST(show_new_year_replay_opens_on_the_fireworks)
+{
+  Rig r;
+  frog_init(&r.frog, 1U);
+  mp_init(&r.mp, &k_tone);
+  show_start(&r.show, EVENT_NEW_YEAR, 2030U, 0U, 0U, &r.frog, &r.mp, 3U, 0U);
+  step(&r, 0U, 100U);
+  CHECK_EQ_INT(FROG_ACT_LOOKUP, r.frog.action);          /* fireworks cue, no countdown */
+}
+
+TEST(show_new_year_live_counts_the_last_three_seconds)
+{
+  Rig r;
+  frog_init(&r.frog, 1U);
+  mp_init(&r.mp, &k_tone);
+  show_start(&r.show, EVENT_NEW_YEAR, 2030U, 0U, 6000U, &r.frog, &r.mp, 3U, 0U);   /* woke 6 s early */
+  step(&r, 0U, 2900U);
+  CHECK(digit_lit(&r, 2900U) < 15);                       /* still waiting: a few stars only */
+  step(&r, 2933U, 3200U);
+  CHECK(digit_lit(&r, 3200U) > 60);                       /* "3" at midnight - 3 s */
+  step(&r, 3233U, 5900U);
+  CHECK(digit_lit(&r, 5900U) > 30);                       /* "1" */
+  CHECK(r.frog.action != FROG_ACT_LOOKUP);
+  step(&r, 5933U, 6100U);
+  CHECK_EQ_INT(FROG_ACT_LOOKUP, r.frog.action);           /* fireworks at midnight */
+}
+
+TEST(show_new_year_sync_moves_midnight_to_the_real_tick)
+{
+  Rig r;
+  uint32_t len;
+  frog_init(&r.frog, 1U);
+  mp_init(&r.mp, &k_tone);
+  show_start(&r.show, EVENT_NEW_YEAR, 2030U, 0U, 5500U, &r.frog, &r.mp, 3U, 0U);   /* estimate */
+  len = show_length_ms(&r.show);
+  step(&r, 0U, 400U);
+  show_sync_midnight(&r.show, 5000U, 400U);               /* tick: midnight is at 5400 */
+  CHECK_EQ_INT(len - 100U, show_length_ms(&r.show));
+  step(&r, 433U, 5380U);
+  CHECK(r.frog.action != FROG_ACT_LOOKUP);
+  step(&r, 5413U, 5500U);
+  CHECK_EQ_INT(FROG_ACT_LOOKUP, r.frog.action);
+  show_sync_midnight(&r.show, 0U, 6000U);                 /* after midnight: no change */
+  CHECK_EQ_INT(len - 100U, show_length_ms(&r.show));
 }

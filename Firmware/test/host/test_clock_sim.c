@@ -2,7 +2,8 @@
  * @file    test_clock_sim.c
  * @brief   Multi-year sleep/wake simulations of the device on the simulated
  *          RV-3028: every birthday and New Year from 2026 to 2099 must start
- *          exactly once, at 00:00, and never on a wrong day.
+ *          exactly once, at its start (00:00; New Year 23:59:54 on Dec 31
+ *          for the live 3-2-1), and never on a wrong day.
  *
  * The device model follows app/hw/app_main.c: wake (button or RTC INT),
  * boot delay, clock_refresh, clock_wake_cause on an RTC wake, silent sleep
@@ -55,7 +56,7 @@ static void sim_starts(Sim *m, int y0, int y1)
   for (int y = y0; y <= y1; y++)
   {
     DateTime ny = { (uint16_t)y, 1, 1, 0, 0, 0 }, bd = { (uint16_t)y, 12, 20, 0, 0, 0 };
-    m->starts[m->n_starts].secs = fake_rtc_secs_of(&ny);
+    m->starts[m->n_starts].secs = fake_rtc_secs_of(&ny) - CFG_NEWYEAR_LEAD_S;   /* Dec 31 23:59:54 */
     m->starts[m->n_starts].kind = EVENT_NEW_YEAR;
     m->n_starts++;
     m->starts[m->n_starts].secs = fake_rtc_secs_of(&bd);
@@ -146,7 +147,8 @@ static void sim_run(Sim *m, uint32_t until_secs)
     else
     {
       m->btn_wakes++;
-      if (clock_today_event(&m->c) != EVENT_NONE)
+      EventKind live;
+      if ((clock_today_event(&m->c) != EVENT_NONE) || clock_event_now(&m->c, &live))
       {
         Start *st = start_for(m, m->f.secs);
         if (st != NULL) { st->seen_by_btn = true; }
@@ -215,8 +217,10 @@ TEST(clock_sim_alarm_only_2026_to_2099)
   sim_starts(&s, 2026, 2099);
   sim_run(&s, fake_rtc_secs_of(&end));
   check_starts(&s, fake_rtc_secs_of(&t0), fake_rtc_secs_of(&end));
-  /* 11 monthly false alarms a year for the birthday, none for New Year */
-  CHECK_EQ_INT(73 * 11, s.false_alarms);
+  /* 11 monthly false alarms a year for the birthday (day 20), and the
+   * silent 23:59 wake on Dec 31 before the New Year start (the countdown
+   * then wakes us at 23:59:54) */
+  CHECK_EQ_INT(73 * 11 + 73, s.false_alarms);
   CHECK_EQ_INT(73 * 2 + 1, s.rtc_wakes - s.false_alarms);
   CHECK_EQ_INT(0, s.btn_wakes);
   CHECK_EQ_INT(0, s.polls);

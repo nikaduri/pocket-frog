@@ -29,7 +29,7 @@ enum { N_COUNTDOWN = 0, N_FIREWORKS, N_YEAR, N_SONG, N_FINALE, N_END };
 #define B_SONG_MIN_MS   13000U
 #define B_SONG_MAX_MS   22000U
 
-#define N_COUNTDOWN_MS  4500U
+#define N_COUNTDOWN_MAX_MS 70000U  /* live countdown scene, capped */
 #define N_FIREWORKS_MS  10000U
 #define N_YEAR_MS       6500U
 #define N_FINALE_MS     7000U
@@ -54,6 +54,7 @@ typedef struct
   uint8_t  cue;           /* next cue */
   uint8_t  pad;
   uint32_t seed;          /* effects seed */
+  uint32_t song_ms;       /* New Year: the song scene, for re-layout */
 } ShowState;
 
 _Static_assert(sizeof(ShowState) <= sizeof(((Show *)0)->priv), "Show.priv too small");
@@ -123,8 +124,22 @@ static uint8_t scene_at(const ShowState *ss, uint32_t t)
 
 static uint32_t show_len(const ShowState *ss) { return ss->scene_at[ss->scenes]; }
 
+/* New Year scenes. The countdown scene lasts until midnight: the last three
+ * seconds show 3, 2, 1, anything before that is the dark sky. A replay has
+ * no countdown and opens on the fireworks. */
+static void ny_layout(ShowState *ss, uint32_t countdown_ms)
+{
+  if (countdown_ms > N_COUNTDOWN_MAX_MS) { countdown_ms = N_COUNTDOWN_MAX_MS; }
+  ss->scene_at[N_COUNTDOWN] = 0U;
+  ss->scene_at[N_FIREWORKS] = countdown_ms;
+  ss->scene_at[N_YEAR]      = ss->scene_at[N_FIREWORKS] + N_FIREWORKS_MS;
+  ss->scene_at[N_SONG]      = ss->scene_at[N_YEAR] + N_YEAR_MS;
+  ss->scene_at[N_FINALE]    = ss->scene_at[N_SONG] + ss->song_ms;
+  ss->scene_at[N_END]       = ss->scene_at[N_FINALE] + N_FINALE_MS;
+}
+
 /* ------------------------------------------------------------ API */
-void show_start(Show *s, EventKind kind, uint16_t number, uint8_t xmas_pick,
+void show_start(Show *s, EventKind kind, uint16_t number, uint8_t xmas_pick, uint32_t countdown_ms,
                 Frog *frog, MusicPlayer *music, uint32_t seed, uint32_t now_ms)
 {
   ShowState *ss;
@@ -157,12 +172,8 @@ void show_start(Show *s, EventKind kind, uint16_t number, uint8_t xmas_pick,
     s->song = (song_xmas_count() > 0U) ? song_xmas_at(xmas_pick) : SONG_JINGLE_BELLS;
     song = clampu(song_length_ms(s->song) + 1500U, N_SONG_MIN_MS, N_SONG_MAX_MS);
     ss->scenes = N_END;
-    ss->scene_at[N_COUNTDOWN] = 0U;
-    ss->scene_at[N_FIREWORKS] = N_COUNTDOWN_MS;
-    ss->scene_at[N_YEAR]      = ss->scene_at[N_FIREWORKS] + N_FIREWORKS_MS;
-    ss->scene_at[N_SONG]      = ss->scene_at[N_YEAR] + N_YEAR_MS;
-    ss->scene_at[N_FINALE]    = ss->scene_at[N_SONG] + song;
-    ss->scene_at[N_END]       = ss->scene_at[N_FINALE] + N_FINALE_MS;
+    ss->song_ms = song;
+    ny_layout(ss, countdown_ms);
   }
   s->running = true;
   if (frog != NULL) { frog_set_outfit(frog, 0U); frog_play(frog, FROG_ACT_IDLE, now_ms); }
@@ -215,6 +226,14 @@ void show_update(Show *s, uint32_t now_ms)
 }
 
 bool show_running(const Show *s) { return s->running; }
+
+void show_sync_midnight(Show *s, uint32_t ms_to_midnight, uint32_t now_ms)
+{
+  ShowState *ss = st(s);
+  uint32_t t = now_ms - s->start_ms;
+  if (!s->running || (s->kind != EVENT_NEW_YEAR) || (t >= ss->scene_at[N_FIREWORKS])) { return; }
+  ny_layout(ss, t + ms_to_midnight);
+}
 
 void show_skip(Show *s)
 {
@@ -605,12 +624,18 @@ static void draw_new_year(const Show *s, Canvas *c, uint32_t now, uint32_t t)
   {
     case N_COUNTDOWN:
     {
-      /* 3, 2, 1: each number pops in big, shrinks a little and fades */
-      uint32_t i = ts / 1500U, tt = ts % 1500U;
-      int16_t cell = (tt < 90U) ? 7 : 6;
-      if (i > 2U) { i = 2U; }
-      if (tt < 1250U) { art_digits(c, 50, 40, (uint16_t)(3U - i), cell, INK_WHITE); }
-      else { art_digits(c, 50, 40, (uint16_t)(3U - i), 6, INK_LIGHT50); }
+      /* the last three seconds before midnight: 3, 2, 1, each number pops
+       * in big, shrinks a little and fades; before that only the sky */
+      uint32_t left = ss->scene_at[N_FIREWORKS] - t;     /* ms to midnight */
+      if (left <= 3000U)
+      {
+        uint32_t digit = (left + 999U) / 1000U;          /* 3, 2, 1 */
+        uint32_t tt = (digit * 1000U) - left;            /* ms into this digit */
+        int16_t cell = (tt < 90U) ? 7 : 6;
+        if (tt < 800U) { art_digits(c, 50, 40, (uint16_t)digit, cell, INK_WHITE); }
+        else { art_digits(c, 50, 40, (uint16_t)digit, 6, INK_LIGHT50); }
+      }
+      (void)ts;
       frog_at(s, c, now, 104, FROG_NUM_SMALL);
       break;
     }

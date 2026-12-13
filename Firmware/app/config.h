@@ -30,6 +30,10 @@
 /* Going to sleep this close before an event start, the 1 Hz countdown wakes
  * us instead of the date alarm, so arming can never race the alarm minute. */
 #define CFG_EVENT_NEAR_S        10U
+/* The New Year event starts this long before midnight: the device wakes on
+ * Dec 31 at 23:59:(60 - lead) so the 3-2-1 runs on the last three real
+ * seconds and the fireworks start at 00:00:00. Birthdays start at 00:00. */
+#define CFG_NEWYEAR_LEAD_S      6U
 
 /* ------------------------------------------------------------ timing */
 #define CFG_FRAME_MS            33U     /* ~30 fps */

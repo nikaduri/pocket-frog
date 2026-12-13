@@ -27,6 +27,20 @@ static void boot(const DateTime *t)
 }
 
 /* ------------------------------------------------------------ refresh */
+/* New Year y starts on Dec 31 of y - 1 at 23:59:(60 - CFG_NEWYEAR_LEAD_S). */
+static DateTime ny_start(uint16_t y)
+{
+  DateTime t = { (uint16_t)(y - 1U), 12U, 31U, 23U, 59U, (uint8_t)(60U - CFG_NEWYEAR_LEAD_S) };
+  return t;
+}
+
+static int32_t secs_after(const DateTime *a, DateTime b)
+{
+  uint32_t sa = 0U, sb = 0U;
+  (void)dt_to_seconds(a, &sa); (void)dt_to_seconds(&b, &sb);
+  return (int32_t)(sa - sb);
+}
+
 TEST(clock_init_is_untrusted_until_refresh)
 {
   DateTime t = mk(2026, 12, 20, 10, 0, 0);
@@ -113,7 +127,8 @@ TEST(clock_arm_trusted_sets_the_next_event)
   t = mk(2026, 12, 20, 0, 2, 0); fake_rtc_set_now(&f, &t, 0U);
   (void)clock_refresh(&c);
   CHECK_EQ_INT(0, clock_arm_for_sleep(&c, false));
-  CHECK_EQ_INT(1, f.alarm.date);                        /* New Year next */
+  CHECK_EQ_INT(31, f.alarm.date);                       /* New Year next: Dec 31 23:59 */
+  CHECK_EQ_INT(23, f.alarm.hour); CHECK_EQ_INT(59, f.alarm.minute);
 }
 
 TEST(clock_arm_untrusted_disables_the_alarm)
@@ -197,10 +212,15 @@ TEST(clock_monthly_false_alarm_then_real_birthday)
   }
   CHECK_EQ_INT(11, false_alarms);                      /* Jan 20 .. Nov 20 */
   REQUIRE(clock_arm_for_sleep(&c, false) == 0);
-  CHECK_EQ_INT(CLOCK_WAKE_EVENT, sleep_and_wake(&k));  /* no false alarm in December */
+  /* New Year: the alarm minute (silent), then the countdown to 23:59:54 */
+  CHECK_EQ_INT(CLOCK_WAKE_FALSE_ALARM, sleep_and_wake(&k));
+  CHECK_EQ_INT(31, clock_now(&c)->day); CHECK_EQ_INT(59, clock_now(&c)->minute);
+  REQUIRE(clock_arm_for_sleep(&c, false) == 0);
+  CHECK_EQ_INT(CLOCK_WAKE_EVENT, sleep_and_wake(&k));
   CHECK_EQ_INT(EVENT_NEW_YEAR, k);
-  CHECK_EQ_INT(2028, clock_now(&c)->year);
-  CHECK_EQ_INT(1, clock_now(&c)->month);
+  CHECK_EQ_INT(2027, clock_now(&c)->year);
+  CHECK_EQ_INT(12, clock_now(&c)->month);
+  CHECK(clock_now(&c)->second >= 60U - CFG_NEWYEAR_LEAD_S);
 }
 
 TEST(clock_poll_countdown_wake)
@@ -300,12 +320,14 @@ TEST(clock_sleeping_just_before_midnight_never_misses)
         w = clock_wake_cause(&c, &k);
         CHECK_EQ_INT(CLOCK_WAKE_EVENT, w);
         CHECK_EQ_INT(EVENT_BIRTHDAY, k);
-        /* and the next sleep goes straight to New Year, no second birthday */
+        /* and the next sleep goes straight to New Year's alarm minute
+         * (Dec 31 23:59, a silent wake before the 23:59:54 start), no
+         * second birthday */
         REQUIRE(clock_arm_for_sleep(&c, false) == 0);
         REQUIRE(fake_rtc_sleep_until_int(&f, 30ULL * 86400ULL * 1000ULL));
         fake_rtc_now(&f, &now);
-        CHECK_EQ_INT(2031, now.year); CHECK_EQ_INT(1, now.month); CHECK_EQ_INT(1, now.day);
-        CHECK_EQ_INT(0, now.hour); CHECK_EQ_INT(0, now.minute);
+        CHECK_EQ_INT(2030, now.year); CHECK_EQ_INT(12, now.month); CHECK_EQ_INT(31, now.day);
+        CHECK_EQ_INT(23, now.hour); CHECK_EQ_INT(59, now.minute);
         cases++;
       }
     }
@@ -313,10 +335,77 @@ TEST(clock_sleeping_just_before_midnight_never_misses)
   CHECK_EQ_INT(4 * 5 * 70 * 8, cases);
 }
 
+/* ------------------------------------------------------------ New Year start */
+TEST(clock_new_year_wakes_silently_at_2359_then_counts_to_the_start)
+{
+  /* asleep since the morning: the alarm minute, then the countdown */
+  int cases = 0;
+  for (uint16_t phase = 0U; phase < 1000U; phase = (uint16_t)(phase + 125U))
+  for (uint16_t boot_ms = 20U; boot_ms < 700U; boot_ms = (uint16_t)(boot_ms + 170U))
+  {
+    DateTime t = mk(2029, 12, 31, 8, 0, 0), now;
+    EventKind k = EVENT_NONE;
+    boot(&t);
+    f.phase_ms = phase;
+    f.timer_first_long = true;
+    (void)clock_refresh(&c);
+    REQUIRE(clock_arm_for_sleep(&c, false) == 0);
+    REQUIRE(fake_rtc_sleep_until_int(&f, 86400ULL * 1000ULL));
+    fake_rtc_now(&f, &now);
+    CHECK_EQ_INT(23, now.hour); CHECK_EQ_INT(59, now.minute); CHECK_EQ_INT(0, now.second);
+    fake_rtc_advance_ms(&f, boot_ms);
+    clock_init(&c, &f.port);
+    (void)clock_refresh(&c);
+    CHECK_EQ_INT(CLOCK_WAKE_FALSE_ALARM, clock_wake_cause(&c, &k));   /* silent */
+    CHECK(!clock_event_now(&c, &k));
+    REQUIRE(clock_arm_for_sleep(&c, false) == 0);
+    REQUIRE(fake_rtc_sleep_until_int(&f, 120000U));
+    fake_rtc_now(&f, &now);
+    CHECK(secs_after(&now, ny_start(2030)) >= 0);
+    CHECK(secs_after(&now, ny_start(2030)) <= 3);
+    fake_rtc_advance_ms(&f, boot_ms);
+    clock_init(&c, &f.port);
+    (void)clock_refresh(&c);
+    CHECK_EQ_INT(CLOCK_WAKE_EVENT, clock_wake_cause(&c, &k));
+    CHECK_EQ_INT(EVENT_NEW_YEAR, k);
+    CHECK(clock_event_now(&c, &k));
+    CHECK(clock_ms_to_new_year(&c) >= 3000U);                       /* time for all of 3-2-1 */
+    CHECK(clock_ms_to_new_year(&c) <= CFG_NEWYEAR_LEAD_S * 1000U);
+    cases++;
+  }
+  CHECK_EQ_INT(8 * 4, cases);
+}
+
+TEST(clock_ms_to_new_year_and_event_now)
+{
+  DateTime t = mk(2029, 12, 31, 23, 59, 57);
+  EventKind k = EVENT_NONE;
+  boot(&t);
+  (void)clock_refresh(&c);
+  CHECK_EQ_INT(3000, (int)clock_ms_to_new_year(&c));
+  CHECK(clock_event_now(&c, &k)); CHECK_EQ_INT(EVENT_NEW_YEAR, k);
+  CHECK_EQ_INT(EVENT_NONE, clock_today_event(&c));                /* the day is still Dec 31 */
+  t = mk(2030, 1, 1, 0, 1, 30);                                   /* 96 s after the start */
+  fake_rtc_set_now(&f, &t, 0U);
+  (void)clock_refresh(&c);
+  CHECK_EQ_INT(0, (int)clock_ms_to_new_year(&c));
+  CHECK(clock_event_now(&c, &k));
+  t = mk(2030, 1, 1, 0, 2, 0);                                    /* past the grace: replays only */
+  fake_rtc_set_now(&f, &t, 0U);
+  (void)clock_refresh(&c);
+  CHECK(!clock_event_now(&c, &k));
+  CHECK_EQ_INT(EVENT_NEW_YEAR, clock_today_event(&c));
+  t = mk(2030, 12, 20, 0, 0, 30);
+  fake_rtc_set_now(&f, &t, 0U);
+  (void)clock_refresh(&c);
+  CHECK(clock_event_now(&c, &k)); CHECK_EQ_INT(EVENT_BIRTHDAY, k);
+  CHECK_EQ_INT(0, (int)clock_ms_to_new_year(&c));
+}
+
 /* ------------------------------------------------------------ awake at midnight */
 TEST(clock_event_began_once_when_awake_across_midnight)
 {
-  DateTime t = mk(2026, 12, 31, 23, 59, 50);
+  DateTime t = mk(2026, 12, 31, 23, 59, 40);
   EventKind k = EVENT_NONE;
   int began = 0;
   boot(&t);
@@ -330,8 +419,9 @@ TEST(clock_event_began_once_when_awake_across_midnight)
     {
       began++;
       CHECK_EQ_INT(EVENT_NEW_YEAR, k);
-      CHECK_EQ_INT(2027, clock_now(&c)->year);
-      CHECK_EQ_INT(0, clock_now(&c)->second);
+      CHECK_EQ_INT(2026, clock_now(&c)->year);                    /* the live 3-2-1 starts */
+      CHECK_EQ_INT(60 - CFG_NEWYEAR_LEAD_S, clock_now(&c)->second);
+      CHECK(clock_ms_to_new_year(&c) == CFG_NEWYEAR_LEAD_S * 1000U);
     }
   }
   CHECK_EQ_INT(1, began);
@@ -493,7 +583,7 @@ TEST(clock_sleeping_just_before_midnight_with_the_manual_countdown_timing)
   for (int before = 1; before <= 12; before++)
   for (uint16_t phase = 0U; phase < 1000U; phase = (uint16_t)(phase + 250U))
   {
-    DateTime t = mk(2031, 1, 1, 0, 0, 0), now;
+    DateTime t = ny_start(2031), now;
     EventKind k = EVENT_NONE;
     REQUIRE(dt_add_seconds(&t, -before));
     boot(&t);
@@ -507,8 +597,8 @@ TEST(clock_sleeping_just_before_midnight_with_the_manual_countdown_timing)
     f.ms_per_call = 0U;
     REQUIRE(fake_rtc_sleep_until_int(&f, 120000U));
     fake_rtc_now(&f, &now);
-    CHECK_EQ_INT(1, now.day); CHECK_EQ_INT(0, now.hour); CHECK_EQ_INT(0, now.minute);
-    CHECK(now.second <= 3U);
+    CHECK(secs_after(&now, ny_start(2031)) >= 0);
+    CHECK(secs_after(&now, ny_start(2031)) <= 3);       /* at or just after 23:59:54 */
     fake_rtc_advance_ms(&f, 300U);
     clock_init(&c, &f.port);
     (void)clock_refresh(&c);

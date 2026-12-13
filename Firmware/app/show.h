@@ -9,7 +9,7 @@
  *   Birthday (~45 s): candle in the dark, the frog brings the cake, Happy
  *   Birthday with the frog clapping and balloons, the age counts up with
  *   sparkles and confetti, candle blown out, frog hugs the age number.
- *   New Year (~60-90 s): 3-2-1, fireworks (rockets, particle rings, stars,
+ *   New Year (~60-90 s): 3-2-1 on the last real seconds (live only), fireworks (rockets, particle rings, stars,
  *   hearts), the year bursts out of a firework, a random Christmas song with
  *   the frog in a party hat waving a sparkler, a last big burst.
  * The show owns the frog and the music player while it runs.
@@ -38,12 +38,18 @@ typedef struct
 } Show;
 
 /* number: the age for EVENT_BIRTHDAY, the year for EVENT_NEW_YEAR.
- * xmas_pick: song_xmas_pick() result, used for EVENT_NEW_YEAR. */
-void show_start(Show *s, EventKind kind, uint16_t number, uint8_t xmas_pick,
+ * xmas_pick: song_xmas_pick() result, used for EVENT_NEW_YEAR.
+ * countdown_ms: New Year only, ms to midnight for the live start (the 3-2-1
+ * runs on the last three seconds); 0 for a replay, which opens on the
+ * fireworks. */
+void show_start(Show *s, EventKind kind, uint16_t number, uint8_t xmas_pick, uint32_t countdown_ms,
                 Frog *frog, MusicPlayer *music, uint32_t seed, uint32_t now_ms);
 void show_update(Show *s, uint32_t now_ms);
 void show_draw(const Show *s, Canvas *c, uint32_t now_ms);
 bool show_running(const Show *s);
+/* Live New Year: the clock's second just ticked, midnight is ms_to_midnight
+ * away. Moves the end of the countdown there (no-op after it). */
+void show_sync_midnight(Show *s, uint32_t ms_to_midnight, uint32_t now_ms);
 void show_skip(Show *s);   /* long BTN1: stops the music, the frog goes back to idle (with its hat) */
 /* Whole length of the started show (the song scene is as long as the song). */
 uint32_t show_length_ms(const Show *s);

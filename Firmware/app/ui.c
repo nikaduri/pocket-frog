@@ -106,15 +106,18 @@ static void start_show(Ui *u, const UiEnv *env, uint32_t now)
 {
   UiState *s = st(u);
   uint8_t pick = 0U;
-  if (env->today == EVENT_NONE) { go(u, UI_SCR_HOME, now); return; }
-  if (env->today == EVENT_NEW_YEAR)
+  bool live = (env->live_event != EVENT_NONE);
+  EventKind kind = live ? env->live_event : env->today;
+  if (kind == EVENT_NONE) { go(u, UI_SCR_HOME, now); return; }
+  if (kind == EVENT_NEW_YEAR)
   {
     pick = song_xmas_pick(env->last_xmas_song, rng_next(&u->rng));
     s->xmas_song = pick;
     s->pending_xmas = true;
   }
   mp_stop(u->music);
-  show_start(u->show, env->today, env->show_number, pick, u->frog, u->music, rng_next(&u->rng), now);
+  show_start(u->show, kind, live ? env->live_number : env->show_number, pick,
+             live ? env->live_countdown_ms : 0U, u->frog, u->music, rng_next(&u->rng), now);
   go(u, UI_SCR_SHOW, now);
 }
 
@@ -376,11 +379,16 @@ void ui_event_began(Ui *u, const UiEnv *env, uint32_t now_ms)
 {
   UiState *s = st(u);
   uint8_t scr = s->screen;
-  if (env->today == EVENT_NONE) { return; }
+  if (env->live_event == EVENT_NONE) { return; }
   if ((scr == UI_SCR_EMPTY_ICON) || (scr == UI_SCR_PLEASE_CHARGE)) { return; }
   if ((scr == UI_SCR_SHOW) && show_running(u->show)) { return; }
   s->bowing = false;
   start_show(u, env, now_ms);      /* stops any song; go() ends a sleep fade */
+}
+
+void ui_show_sync_midnight(Ui *u, uint32_t ms_to_midnight, uint32_t now_ms)
+{
+  if (st(u)->screen == UI_SCR_SHOW) { show_sync_midnight(u->show, ms_to_midnight, now_ms); }
 }
 
 static uint8_t wanted_contrast(const UiState *s, const UiEnv *env, uint32_t now)

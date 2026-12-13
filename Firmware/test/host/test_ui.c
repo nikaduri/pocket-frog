@@ -924,11 +924,16 @@ TEST(ui_frames_respect_the_colour_split)
 }
 
 /* ------------------------------------------------------------ midnight while awake */
-/* Sets today's event as the app does after clock_event_began, and tells the Ui. */
+/* Sets the live event as the app does after clock_event_began, and tells
+ * the Ui. A birthday starts at 00:00 (today is already the day); New Year
+ * starts 6 s before midnight (today is still Dec 31). */
 static void midnight(Rig *r, EventKind k, uint16_t number)
 {
-  r->env.today = k;
-  r->env.show_number = number;
+  r->env.today = (k == EVENT_BIRTHDAY) ? k : EVENT_NONE;
+  r->env.show_number = (k == EVENT_BIRTHDAY) ? number : 0U;
+  r->env.live_event = k;
+  r->env.live_number = number;
+  r->env.live_countdown_ms = (k == EVENT_NEW_YEAR) ? 6000U : 0U;
   ui_event_began(&r->ui, &r->env, r->now);
   step(r, CFG_FRAME_MS);
 }
@@ -953,7 +958,11 @@ TEST(ui_event_began_interrupts_a_song_menu_and_goodnight)
   midnight(r, EVENT_NEW_YEAR, 2027U);
   CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
   CHECK_EQ_INT(EVENT_NEW_YEAR, r->show.kind);
+  CHECK_EQ_INT(2027, r->show.number);
   CHECK(r->xmas_set);
+  CHECK(r->frog.action != FROG_ACT_LOOKUP);             /* live: waiting for the 3-2-1 */
+  step(r, 6200U);
+  CHECK_EQ_INT(FROG_ACT_LOOKUP, r->frog.action);        /* fireworks at midnight */
 
   r = home();
   press(r, BTN_NEXT);
@@ -1087,4 +1096,38 @@ TEST(ui_long_btn2_is_not_a_minute_on_the_clock_fix_screen)
   press(r, BTN_HOME);
   CHECK_EQ_INT(UI_SCR_CLOCK_FIX, ui_screen(&r->ui));
   CHECK_EQ_INT(0, r->clock_adjust);
+}
+
+/* ------------------------------------------------------------ New Year replay */
+TEST(ui_new_year_replay_skips_the_countdown)
+{
+  UiEnv e;
+  Rig *r;
+  env_normal(&e);
+  e.today = EVENT_NEW_YEAR;
+  e.show_number = 2030U;
+  e.now = (DateTime){ 2030, 1, 1, 9, 30, 0 };
+  r = rig_start(UI_START_SHOW, &e);                     /* BTN1 wake on Jan 1 */
+  step(r, 200U);
+  CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
+  CHECK_EQ_INT(FROG_ACT_LOOKUP, r->frog.action);        /* straight into the fireworks */
+}
+
+TEST(ui_new_year_live_start_and_sync)
+{
+  UiEnv e;
+  Rig *r;
+  env_normal(&e);
+  e.now = (DateTime){ 2029, 12, 31, 23, 59, 55 };
+  e.live_event = EVENT_NEW_YEAR;
+  e.live_number = 2030U;
+  e.live_countdown_ms = 4500U;
+  r = rig_start(UI_START_SHOW, &e);                     /* RTC wake at 23:59:55 */
+  CHECK_EQ_INT(2030, r->show.number);
+  step(r, 300U);
+  ui_show_sync_midnight(&r->ui, 4000U, r->now);         /* the real tick: :56 */
+  step(r, 3900U);
+  CHECK(r->frog.action != FROG_ACT_LOOKUP);
+  step(r, 200U);
+  CHECK_EQ_INT(FROG_ACT_LOOKUP, r->frog.action);
 }

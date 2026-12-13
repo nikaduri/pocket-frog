@@ -41,6 +41,19 @@ bool cal_age(const DateTime *now, uint8_t *age)
   return true;
 }
 
+/* Start of event i in year y: its midnight, minus the lead for New Year
+ * (so New Year y starts on Dec 31 of y - 1). False when the event's day or
+ * its start is outside the RTC range. */
+static bool event_start(unsigned i, uint16_t y, DateTime *start)
+{
+  DateTime m = { y, k_events[i].month, k_events[i].day, 0U, 0U, 0U };
+  if (!cal_time_is_sane(&m)) { return false; }
+  if ((k_events[i].kind == EVENT_NEW_YEAR) && !dt_add_seconds(&m, -(int32_t)CFG_NEWYEAR_LEAD_S)) { return false; }
+  if (!cal_time_is_sane(&m)) { return false; }
+  *start = m;
+  return true;
+}
+
 bool cal_next_event(const DateTime *now, DateTime *start, EventKind *kind)
 {
   bool found = false;
@@ -55,8 +68,8 @@ bool cal_next_event(const DateTime *now, DateTime *start, EventKind *kind)
   {
     for (unsigned i = 0U; i < N_EVENTS; i++)
     {
-      DateTime s = { y, k_events[i].month, k_events[i].day, 0U, 0U, 0U };
-      if (!cal_time_is_sane(&s))           { continue; }
+      DateTime s;
+      if (!event_start(i, y, &s))          { continue; }
       if (dt_compare(&s, now) <= 0)        { continue; }
       if (found && (dt_compare(&s, &best) >= 0)) { continue; }
       best = s; best_kind = k_events[i].kind; found = true;
@@ -79,11 +92,21 @@ AlarmPlan cal_alarm_plan(const DateTime *event_start)
 
 bool cal_alarm_wake_is_real(const DateTime *now, uint16_t grace_s, EventKind *kind)
 {
-  EventKind k = cal_event_today(now);      /* checks the month: no false alarms */
-  uint32_t since_midnight;
-  if (k == EVENT_NONE) { return false; }
-  since_midnight = ((uint32_t)now->hour * 3600UL) + ((uint32_t)now->minute * 60UL) + now->second;
-  if (since_midnight >= grace_s) { return false; }
-  if (kind != 0) { *kind = k; }
-  return true;
+  uint32_t s_now;
+  if (!cal_time_is_sane(now) || !dt_to_seconds(now, &s_now)) { return false; }
+  for (uint16_t y = now->year; y <= (uint16_t)(now->year + 1U); y++)
+  {
+    for (unsigned i = 0U; i < N_EVENTS; i++)
+    {
+      DateTime s;
+      uint32_t s_start;
+      if (!event_start(i, y, &s) || !dt_to_seconds(&s, &s_start)) { continue; }
+      if ((s_now >= s_start) && ((s_now - s_start) < grace_s))
+      {
+        if (kind != 0) { *kind = k_events[i].kind; }
+        return true;
+      }
+    }
+  }
+  return false;
 }

@@ -10,6 +10,8 @@
  *
  * Wake-up plan kept by this module:
  *   - normal: the date alarm is armed for the next event (cal_next_event).
+ *   - New Year starts at 23:59:54 on Dec 31 (CFG_NEWYEAR_LEAD_S): the alarm
+ *     wakes us silently at 23:59:00 and the countdown takes it from there.
  *   - going to sleep less than CFG_EVENT_NEAR_S before an event start: the
  *     1 Hz countdown wakes us just after the start instead (it cannot race
  *     the alarm minute), and the date alarm is armed for the event after.
@@ -19,8 +21,8 @@
  *
  * Every event start must reach the app exactly once, by one of:
  *   - clock_wake_cause() == CLOCK_WAKE_EVENT after an RTC wake, or
- *   - clock_event_began() while awake, when a refresh crosses 00:00 of an
- *     event day (the device was already awake at midnight).
+ *   - clock_event_began() while awake, when a refresh crosses an event
+ *     start (00:00, or 23:59:54 before New Year; the device was awake).
  *
  * "Trusted" means: the RTC answers, PORF is clear, every field is valid and
  * the year is CFG_MIN_VALID_YEAR..CFG_MAX_VALID_YEAR. An age below
@@ -108,12 +110,18 @@ ClockWake   clock_wake_cause(Clock *c, EventKind *event);
  * not survive Shutdown and the countdown's 7.8 ms INT pulse is already over. */
 bool        clock_rtc_fired(Clock *c);
 
-/* True once when a clock_refresh() while awake crossed 00:00 of an event
- * day (the previous trusted read was before it). Reports it and clears it. */
+/* True once when a clock_refresh() while awake crossed an event start (the
+ * previous trusted read was before it). Reports it and clears it. */
 bool        clock_event_began(Clock *c, EventKind *kind);
 
 /* Today's event, EVENT_NONE when not trusted. */
 EventKind   clock_today_event(const Clock *c);
+/* An event start was less than CFG_EVENT_WAKE_GRACE_S ago (trusted only):
+ * the live moment, as opposed to a replay later that day. */
+bool        clock_event_now(const Clock *c, EventKind *kind);
+/* On Dec 31 (trusted): ms from the last read second to midnight (an upper
+ * bound: the true time is up to 1 s later than the read). 0 otherwise. */
+uint32_t    clock_ms_to_new_year(const Clock *c);
 bool        clock_age(const Clock *c, uint8_t *age);
 
 /* Sets the time (validated, must be sane), clears PORF and AF, re-arms the

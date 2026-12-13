@@ -46,7 +46,11 @@ EventKind cal_event_today(const DateTime *now);
  * below CFG_MIN_AGE: the caller must treat that as a broken clock. */
 bool      cal_age(const DateTime *now, uint8_t *age);
 
-/* The next event start strictly after `now` (an event starting exactly at
+/* Event starts: a birthday at 00:00:00 of its day, New Year at Dec 31
+ * 23:59:(60 - CFG_NEWYEAR_LEAD_S), so the live 3-2-1 ends at midnight.
+ * The event's DAY (cal_event_today) is still Jan 1.
+ *
+ * The next event start strictly after `now` (an event starting exactly at
  * `now` is NOT next: it is happening). Returns false when not sane or when
  * the next event would be past CFG_MAX_VALID_YEAR. */
 bool      cal_next_event(const DateTime *now, DateTime *start, EventKind *kind);
@@ -54,9 +58,10 @@ bool      cal_next_event(const DateTime *now, DateTime *start, EventKind *kind);
 /* Alarm registers for an event start returned by cal_next_event. */
 AlarmPlan cal_alarm_plan(const DateTime *event_start);
 
-/* After an RTC alarm wake: true only if `now` is within the first
- * `grace_s` seconds of an event day (boot takes time). A monthly false
- * wake (right day of month, wrong month) returns false. */
+/* True only if `now` is within the first `grace_s` seconds after an event
+ * start (boot takes time). A monthly false wake (right day of month, wrong
+ * month) returns false, and so does the 23:59:00 alarm minute before a
+ * New Year start (the clock then counts down to the start). */
 bool      cal_alarm_wake_is_real(const DateTime *now, uint16_t grace_s, EventKind *kind);
 
 #endif /* APP_CALENDAR_H */
