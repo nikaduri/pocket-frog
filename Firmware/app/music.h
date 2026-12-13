@@ -94,6 +94,10 @@ void     mp_click(MusicPlayer *p, uint32_t now_ms);
  * Ignored while a real song plays; a new giggle restarts a running one. */
 void     mp_giggle(MusicPlayer *p, uint32_t now_ms);
 
+/* A Frog Run sound: 1 jump, 2 score ping, 3 crash (GameSfx values).
+ * Ignored while a real song plays. */
+void     mp_game_sfx(MusicPlayer *p, uint8_t which, uint32_t now_ms);
+
 /* When the player next needs an mp_update() to keep exact time: the next
  * note change or the end of a click, or `limit_ms` if that comes first (or
  * nothing is pending). The main loop sleeps until min(frame end, this) and

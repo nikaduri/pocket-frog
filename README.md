@@ -44,6 +44,7 @@ firmware is register-level C with no HAL, plus about 250 host unit tests.
 | **Replay** | A BTN1 wake on the day of an event replays the whole show, and on that day Menu > Party plays it again. |
 | **Home** | The frog idles with random moves: blinking, hello, singing, sneezing, napping and more. BTN2 boops it, and each boop picks one of eight reactions (hearts, giggle, wink, dizzy, shy...) with a giggle sound. |
 | **Music** | Lonely Day, No Surprises and Best of Both Worlds on the buzzer, with a now-playing screen, progress bar and a dancing frog in headphones that bows at the end. |
+| **Frog Run** | Menu > Frog Run: an endless runner that plays like the browser's offline runner game, with original art. The frog runs, jumps over toadstools and cattails and ducks under dragonflies. It has the same jump arc (hold for higher, duck in the air to drop fast), speed-up, obstacle spacing and score (a ping and three blinks every 100, the screen flips colours for 12 s every 700). After a crash, jump again to restart. The high score is kept in the RTC EEPROM, so it survives shutdowns. |
 | **Sound** | Volume Low / Medium / High, and a switch that mutes the button clicks and the boop giggle. Saved. |
 | **About** | Three pages: "This frog belongs to ..." and "Made by Nika", the firmware version, git revision and build date, and the battery, clock state and board. |
 | **Brightness** | Low / Medium / High with a live preview. Saved. It is locked to Low on a low battery. |
@@ -67,6 +68,9 @@ Both buttons are on top of the case. BTN1 is on the left, BTN2 on the right.
 | **BTN2 long (0.8 s)** | menu, lists, settings, a song | straight back home |
 | **BTN2 long (0.8 s)** | home | goodnight and shut down |
 | any press | goodnight yawn | cancels it (startled frog) |
+| BTN2 down | Frog Run | jump (hold for higher); also starts and restarts a run |
+| BTN1 held | Frog Run | duck (in the air: drop fast) |
+| BTN1 short | Frog Run, not running | back to the menu |
 | both held 10 s | anywhere | hidden clock-fix screen (BTN1 = +1 min, BTN2 = −1 min) |
 
 BTN2 and USB plug-in cannot wake the chip: see the [hardware notes](#notes-for-the-next-board-spin).
@@ -187,9 +191,10 @@ The app follows a few simple rules:
 | `ui` | screens, menu, lists, settings, drawing |
 | `frog` | the frog: parts-based drawing, idle moves, boop reactions, outfits |
 | `show`, `art` | the birthday and New Year shows, RLE artwork |
-| `music`, `song_data` | note sequencer on the buzzer, songs, clicks, giggle |
+| `music`, `song_data` | note sequencer on the buzzer, songs, clicks, giggle, game sounds |
+| `game` | Frog Run: the runner's rules at 60 steps a second, art, scores |
 | `gfx`, `gfx_font` | 1-bit canvas, shapes, bitmaps, fonts |
-| `settings` | brightness, volume, clicks, battery %, saved in the RV-3028 EEPROM with a CRC |
+| `settings` | brightness, volume, clicks, battery %, the Frog Run high score, saved in the RV-3028 EEPROM with a CRC |
 | `appcore` | wake resolution, silent wakes, first screen, load estimate |
 
 ### One wake-up

@@ -194,6 +194,29 @@ void mp_giggle(MusicPlayer *p, uint32_t now_ms)
   mp_play_def(p, &k_giggle, now_ms);
 }
 
+/* Frog Run sounds, all within 1..4.5 kHz: a jump blip (G7 C8, 45 ms), a
+ * ping every 100 points (E7 A7, 200 ms) and a bonk on a crash (G6 D6 C6,
+ * 200 ms). Like the giggle, they never cut into a song. */
+static const uint8_t k_jump_notes[]  = { GIG(8, 0), GIG(13, 1) };
+static const uint8_t k_ping_notes[]  = { GIG(5, 1), GIG(10, 2) };
+static const uint8_t k_bonk_notes[]  = { GIG(8, 1), GIG(3, 1), GIG(1, 3) };
+static const SongDef k_sfx[3] =
+{
+  { "jump", k_jump_notes, sizeof(k_jump_notes), 15U, 96U, 4U },
+  { "ping", k_ping_notes, sizeof(k_ping_notes), 40U, 96U, 4U },
+  { "bonk", k_bonk_notes, sizeof(k_bonk_notes), 25U, 84U, 4U },
+};
+
+void mp_game_sfx(MusicPlayer *p, uint8_t which, uint32_t now_ms)
+{
+  const void *now_on = p->priv_song;
+  bool effect = (now_on == (const void *)&k_giggle) || (now_on == (const void *)&k_sfx[0]) ||
+                (now_on == (const void *)&k_sfx[1]) || (now_on == (const void *)&k_sfx[2]);
+  if ((which == 0U) || (which > 3U)) { return; }
+  if (p->playing && !effect) { return; }
+  mp_play_def(p, &k_sfx[which - 1U], now_ms);
+}
+
 static uint32_t earlier(uint32_t a, uint32_t b) { return ((int32_t)(a - b) < 0) ? a : b; }
 
 uint32_t mp_next_event_ms(const MusicPlayer *p, uint32_t limit_ms)

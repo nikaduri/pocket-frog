@@ -1191,3 +1191,75 @@ TEST(ui_golden_birthday_frog_wears_the_crown_at_home)
   step(r, 1000U);
   CHECK_EQ_INT(FROG_HAT, r->frog.outfit);
 }
+
+/* ------------------------------------------------------------ Frog Run */
+TEST(ui_game_card_play_and_save_the_best)
+{
+  UiEnv e;
+  Rig *r;
+  Game game;
+  bool saved = false;
+  uint32_t best = 0U;
+  env_normal(&e);
+  r = rig_start(UI_START_HOME, &e);
+  game_init(&game, 0U, 5U);
+  r->ui.game = &game;
+  step(r, 2000U);
+
+  /* Music, then the game card */
+  press(r, BTN_NEXT);
+  CHECK_EQ_INT(UI_MENU_MUSIC, ui_menu_selected(&r->ui));
+  press(r, BTN_NEXT);
+  CHECK_EQ_INT(UI_MENU_GAME, ui_menu_selected(&r->ui));
+  step(r, 500U);
+  (void)render(r, "menu_game");
+  press(r, BTN_OK);
+  CHECK_EQ_INT(UI_SCR_GAME, ui_screen(&r->ui));
+  CHECK_EQ_INT(GAME_READY, game_state(&game));
+  CHECK(!ui_button_clicks(&r->ui));
+  step(r, 500U);
+  CHECK(!r->out.busy);                       /* waiting: the idle timer runs */
+
+  /* BTN2 down jumps and starts the run; its release (OK) does nothing */
+  r->env.btn2_down = true;
+  step(r, 100U);
+  CHECK_EQ_INT(GAME_PLAY, game_state(&game));
+  CHECK(r->out.busy);
+  r->env.btn2_down = false;
+  press(r, BTN_OK);
+  press(r, BTN_HOME);                        /* a long jump press: still playing */
+  press(r, BTN_SECRET);                      /* jump + duck: not the clock fix */
+  CHECK_EQ_INT(UI_SCR_GAME, ui_screen(&r->ui));
+  CHECK(!ui_power_action(&r->ui, (uint8_t)PP_GOODNIGHT, r->now));
+
+  /* runs into something: a new best for the app to save */
+  for (int i = 0; (i < 3000) && (game_state(&game) == GAME_PLAY); i++)
+  {
+    r->now += CFG_FRAME_MS;
+    frame(r);
+    if (r->out.save_game_best) { saved = true; best = r->out.game_best; }
+  }
+  CHECK_EQ_INT(GAME_OVER, game_state(&game));
+  CHECK(saved);
+  CHECK(best > 0U);
+  CHECK_EQ_INT(best, game_best(&game));
+  CHECK(!r->out.busy);
+
+  /* BTN1 goes back to the menu on the game card */
+  press(r, BTN_NEXT);
+  CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
+  CHECK_EQ_INT(UI_MENU_GAME, ui_menu_selected(&r->ui));
+  CHECK(ui_button_clicks(&r->ui));
+}
+
+TEST(ui_no_game_card_without_a_game)
+{
+  UiEnv e;
+  Rig *r;
+  env_normal(&e);
+  r = rig_start(UI_START_HOME, &e);
+  step(r, 2000U);
+  press(r, BTN_NEXT);
+  press(r, BTN_NEXT);
+  CHECK_EQ_INT(UI_MENU_BRIGHTNESS, ui_menu_selected(&r->ui));
+}

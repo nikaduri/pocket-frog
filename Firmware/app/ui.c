@@ -18,7 +18,7 @@
 /* ------------------------------------------------------------ state */
 
 #define NO_SCREEN   UI_SCR_COUNT    /* "black": the wake-up fade starts from it */
-#define MENU_MAX    6U
+#define MENU_MAX    7U
 #define ABOUT_PAGES 3U              /* owner, firmware, device */
 #define SOUND_ROWS  3U              /* Volume, Clicks, Back */
 #define SB_H        CFG_STATUSBAR_H
@@ -97,6 +97,7 @@ static void open_menu(Ui *u, const UiEnv *env, UiMenuItem select, uint32_t now)
   s->menu_count = 0U;
   if (env->today != EVENT_NONE) { s->menu_items[s->menu_count++] = UI_MENU_PARTY; }
   s->menu_items[s->menu_count++] = UI_MENU_MUSIC;
+  if (u->game != NULL) { s->menu_items[s->menu_count++] = UI_MENU_GAME; }
   s->menu_items[s->menu_count++] = UI_MENU_BRIGHTNESS;
   s->menu_items[s->menu_count++] = UI_MENU_SOUND;
   s->menu_items[s->menu_count++] = UI_MENU_ABOUT;
@@ -184,6 +185,12 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
   {
     case UI_SCR_SHOW:
       if ((ev == BTN_BACK) || (ev == BTN_HOME)) { show_skip(u->show); }   /* ends on home */
+      return;
+    case UI_SCR_GAME:
+      /* in a run the buttons are moves (game_input); BTN2 presses start runs */
+      if (game_state(u->game) == GAME_PLAY) { return; }
+      if (ev == BTN_HOME) { go(u, UI_SCR_HOME, now_ms); }
+      else if ((ev == BTN_NEXT) || (ev == BTN_BACK)) { open_menu(u, env, UI_MENU_GAME, now_ms); }
       return;
     case UI_SCR_EMPTY_ICON:
     case UI_SCR_PLEASE_CHARGE:
@@ -281,6 +288,12 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
             s->list_sel = 0U; s->anim_ms = now_ms;
             go(u, UI_SCR_ABOUT, now_ms);
             break;
+          case UI_MENU_GAME:
+            game_reset(u->game, now_ms);
+            /* the OK press that opened it is still down: not a jump */
+            game_input(u->game, env->btn2_down, env->btn1_down, now_ms);
+            go(u, UI_SCR_GAME, now_ms);
+            break;
           default:                 go(u, UI_SCR_HOME, now_ms); break;
         }
       }
@@ -362,7 +375,8 @@ bool ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms)
 {
   UiState *s = st(u);
   uint8_t scr = s->screen;
-  bool busy = (scr == UI_SCR_SHOW) || (scr == UI_SCR_PLAYING) || (scr == UI_SCR_CLOCK_FIX);
+  bool busy = (scr == UI_SCR_SHOW) || (scr == UI_SCR_PLAYING) || (scr == UI_SCR_CLOCK_FIX) ||
+              ((scr == UI_SCR_GAME) && (game_state(u->game) == GAME_PLAY));
   bool ending = (scr == UI_SCR_EMPTY_ICON) || (scr == UI_SCR_PLEASE_CHARGE);
 
   if (power_action == (uint8_t)PP_EMPTY_SHUTDOWN)
@@ -456,6 +470,14 @@ void ui_update(Ui *u, const UiEnv *env, UiOutput *out, uint32_t now_ms)
       }
       break;
 
+    case UI_SCR_GAME:
+      game_input(u->game, env->btn2_down, env->btn1_down, now_ms);
+      game_update(u->game, now_ms);
+      mp_game_sfx(u->music, (uint8_t)game_take_sfx(u->game), now_ms);
+      if (game_take_new_best(u->game)) { out->save_game_best = true; out->game_best = game_best(u->game); }
+      out->busy = (game_state(u->game) == GAME_PLAY);
+      break;
+
     case UI_SCR_CLOCK_FIX:
       out->busy = true;
       if ((uint32_t)(now_ms - s->fix_press_ms) >= CFG_UI_FIX_IDLE_MS)
@@ -541,6 +563,7 @@ UiScreen   ui_screen(const Ui *u)              { return (UiScreen)cst(u)->screen
 UiMenuItem ui_menu_selected(const Ui *u)       { return (UiMenuItem)cst(u)->menu_items[cst(u)->menu_sel]; }
 uint8_t    ui_list_selected(const Ui *u)       { return cst(u)->list_sel; }
 Brightness ui_brightness_selected(const Ui *u) { return (Brightness)cst(u)->bright_sel; }
+bool       ui_button_clicks(const Ui *u)       { return cst(u)->screen != UI_SCR_GAME; }
 
 /* ============================================================ drawing */
 
@@ -811,6 +834,7 @@ static const char *menu_name(uint8_t item)
     case UI_MENU_BRIGHTNESS: return "Brightness";
     case UI_MENU_SOUND:      return "Sound";
     case UI_MENU_ABOUT:      return "About";
+    case UI_MENU_GAME:       return "Frog Run";
     default:                 return "Home";
   }
 }
@@ -826,6 +850,7 @@ static void draw_menu_icon(Canvas *c, uint8_t item, int16_t cx, int16_t cy, GfxC
     case UI_MENU_BRIGHTNESS: icon_sun(c, cx, cy, 4, col); break;
     case UI_MENU_SOUND:      icon_speaker(c, cx, cy, 2U, col); break;
     case UI_MENU_ABOUT:      icon_heart(c, cx, cy, col); break;
+    case UI_MENU_GAME:       game_draw_icon(c, cx, cy, col); break;
     default:                 icon_frog_face(c, cx, (int16_t)(cy + 1), col); break;
   }
 }
@@ -1178,6 +1203,7 @@ static void draw_screen(const Ui *u, const UiEnv *env, Canvas *c, uint8_t scr, u
     case UI_SCR_CLOCK_ERROR:   draw_status(c, env, NULL, now); draw_clock_error(u, c, now); break;
     case UI_SCR_CLOCK_FIX:     draw_clock_fix(s, env, c); break;
     case UI_SCR_SHOW:          show_draw(u->show, c, now); break;
+    case UI_SCR_GAME:          game_draw(u->game, c, now); break;
     default:                   break;
   }
 }

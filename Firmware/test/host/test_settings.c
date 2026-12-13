@@ -213,3 +213,34 @@ TEST(settings_bad_volume_bits_are_invalid)
   f.ee[3] = settings_crc8(f.ee, 3U);
   CHECK(!settings_load(&s, &f.port));
 }
+
+TEST(settings_game_best_has_its_own_block)
+{
+  FakeNv f; Settings s, r;
+  int before;
+  fake_nv_init(&f);
+  (void)settings_load(&s, &f.port);
+  CHECK_EQ_INT(0, s.game_best);
+  CHECK_EQ_INT(0, settings_save(&s, &f.port));
+  CHECK_EQ_INT(SETTINGS_EE_SIZE, f.ee_writes);          /* no best yet: block untouched */
+
+  s.game_best = 1234U;
+  CHECK_EQ_INT(0, settings_save(&s, &f.port));
+  CHECK_EQ_INT(SETTINGS_EE_SIZE + SETTINGS_BEST_SIZE, f.ee_writes);
+  CHECK(settings_load(&r, &f.port));
+  CHECK_EQ_INT(1234, r.game_best);
+
+  /* a better score rewrites only the bytes that changed */
+  before = f.ee_writes;
+  r.game_best = 1300U;                                  /* 0x04D2 -> 0x0514: 2 bytes + CRC */
+  CHECK_EQ_INT(0, settings_save(&r, &f.port));
+  CHECK(f.ee_writes - before <= 3);
+  CHECK(settings_load(&s, &f.port));
+  CHECK_EQ_INT(1300, s.game_best);
+  CHECK_EQ_INT(BRIGHT_MEDIUM, s.brightness);            /* the settings block is untouched */
+
+  /* a corrupted block reads as no best */
+  f.ee[SETTINGS_BEST_ADDR + 1] ^= 0x40U;
+  (void)settings_load(&s, &f.port);
+  CHECK_EQ_INT(0, s.game_best);
+}

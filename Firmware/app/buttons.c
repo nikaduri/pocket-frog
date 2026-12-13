@@ -118,3 +118,9 @@ uint32_t buttons_held_ms(const Buttons *b, uint32_t now_ms)
   }
   return h;
 }
+
+bool buttons_is_down(const Buttons *b, uint8_t which)
+{
+  if (which == 1U) { return b->priv.b1.stable && !b->priv.b1_ignore; }
+  return b->priv.b2.stable;
+}

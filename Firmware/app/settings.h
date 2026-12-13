@@ -36,6 +36,11 @@
 #define SETTINGS_KNOWN_EE     0x01U
 #define SETTINGS_KNOWN_RAM0   0x02U
 #define SETTINGS_KNOWN_RAM1   0x04U
+#define SETTINGS_KNOWN_BEST   0x08U
+/* Frog Run high score, its own EEPROM block (written only on a new best):
+ *   +0..+2 score, little endian   +3 CRC-8 over +0..+2 */
+#define SETTINGS_BEST_ADDR    0x04U
+#define SETTINGS_BEST_SIZE    4U
 
 typedef enum
 {
@@ -60,9 +65,11 @@ typedef struct
   Volume     volume;          /* EEPROM: buzzer loudness for everything */
   uint8_t    battery_saved;   /* user RAM 0: batt_saved(), 0xFF = unknown */
   uint8_t    last_xmas_song;  /* user RAM 1: index, so New Year never repeats */
+  uint32_t   game_best;       /* EEPROM: Frog Run high score, 0 = none yet */
   struct
   {
     uint8_t ee[SETTINGS_EE_SIZE];  /* EEPROM block as last read/written */
+    uint8_t best[SETTINGS_BEST_SIZE];
     uint8_t ram[2];                /* user RAM bytes as last read/written */
     uint8_t known;                 /* SETTINGS_KNOWN_* bits: shadow matches the chip */
   } priv;                          /* owned by settings.c */

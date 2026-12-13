@@ -69,6 +69,9 @@ ButtonEvent buttons_update(Buttons *b, bool btn1_down, bool btn2_down, uint32_t 
 
 /* True while any button is down (keeps the idle timer from expiring). */
 bool        buttons_any_down(const Buttons *b);
+/* Debounced level of BTN1 (which = 1) or BTN2 (2); the press that woke us
+ * reads as up until it is released. For the game, which needs held keys. */
+bool        buttons_is_down(const Buttons *b, uint8_t which);
 /* How long the oldest button still down has been held (0 when none),
  * the wake press included. The app stops counting a hold as activity after
  * CFG_BTN_STUCK_MS, so a button pressed in a bag cannot keep it awake. */

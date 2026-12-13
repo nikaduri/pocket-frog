@@ -69,6 +69,13 @@ with the other settings.
   contrast for fades through `UiOutput.set_contrast`, and reports the New Year song pick in
   `UiOutput.xmas_song_set` so the app can store it.
 
+* Frog Run (`game.*`): the browser runner's rules in its 600 x 150 world at 60 steps a second
+  (speed 6 to 13, +0.001 a step; gravity 0.6; jump -10 - speed/10, cut to -5 on release past
+  30 px; gaps width * speed + 0.6 * minGap, up to 1.5x; groups of 3 once fast; flyers from 8.5;
+  3 s clear start; score = distance * 0.025), drawn at x / 4 and heights / 3. The UI feeds raw
+  button levels through `UiEnv.btn1_down / btn2_down` and ignores button events during a run;
+  `UiOutput.save_game_best` asks the app to store a new best (EEPROM 04h..07h, CRC-8).
+  `test_game.c` has an autopilot that must survive 4 minutes on every seed.
 * About page: `CFG_OWNER_NAME` in `config.h`; the version is `FW_VERSION` in `version.c` (bump
   it per release). The Makefile rebuilds `version.c` on every build with `git describe --dirty`
   as `FW_GIT_REV`, so build after committing to get a clean revision on the page.

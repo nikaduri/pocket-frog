@@ -38,7 +38,7 @@ static const char *const k_pp_name[]    = { "stay", "charge-screen", "goodnight"
 static const char *const k_vol_name[]   = { "low", "medium", "high" };
 static const char *const k_scr_name[UI_SCR_COUNT] = {
   "home", "menu", "music", "playing", "brightness", "low-notice", "empty-icon",
-  "please-charge", "charging", "clock-error", "clock-fix", "goodnight", "show", "sound", "about" };
+  "please-charge", "charging", "clock-error", "clock-fix", "goodnight", "show", "sound", "about", "game" };
 #define NAME(t, i) (((uint32_t)(i) < (sizeof(t) / sizeof((t)[0]))) ? (t)[(i)] : "?")
 #endif
 
@@ -59,6 +59,7 @@ static PowerPolicy  s_power;
 static MusicPlayer  s_music;
 static Frog         s_frog;
 static Show         s_show;
+static Game         s_game;
 static Ui           s_ui;
 static Canvas       s_canvas;
 static uint8_t      s_contrast;     /* what the panel was last told */
@@ -106,6 +107,8 @@ static void fill_env(UiEnv *e)
   e->brightness_locked = (e->battery_state == BATT_LOW);
   e->brightness        = e->brightness_locked ? BRIGHT_LOW : s_settings.brightness;
   e->last_xmas_song    = s_settings.last_xmas_song;
+  e->btn1_down         = buttons_is_down(&s_buttons, 1U);
+  e->btn2_down         = buttons_is_down(&s_buttons, 2U);
   e->live_event        = EVENT_NONE;
   e->live_number       = 0U;
   e->live_countdown_ms = 0U;
@@ -186,6 +189,8 @@ int main(void)
           app_choose_start(wake, cw, env.battery_state, env.clock_trusted,
                            (env.live_event != EVENT_NONE) ? env.live_event : env.today),
           &env, rng_next(&seed), now);
+  game_init(&s_game, s_settings.game_best, rng_next(&seed));
+  s_ui.game = &s_game;
   next_second = now + 1000U;
   last_screen = ui_screen(&s_ui);
   APP_LOG("[ui] start on %s\n", NAME(k_scr_name, last_screen));
@@ -244,11 +249,13 @@ int main(void)
     }
 
     ev = buttons_update(&s_buttons, hw_btn1_down(), hw_btn2_down(), now);
+    env.btn1_down = buttons_is_down(&s_buttons, 1U);
+    env.btn2_down = buttons_is_down(&s_buttons, 2U);
     if (ev != BTN_NONE)
     {
       APP_LOG("[btn] %s\n", NAME(k_btn_name, ev));
       pp_activity(&s_power, now);
-      if (s_settings.click_sound) { mp_click(&s_music, now); }
+      if (s_settings.click_sound && ui_button_clicks(&s_ui)) { mp_click(&s_music, now); }
       ui_button(&s_ui, ev, &env, now);
     }
     /* holding a button keeps us awake, but not a button squashed in a bag */
@@ -280,6 +287,12 @@ int main(void)
       APP_LOG("[sound] volume %s, clicks %s\n", NAME(k_vol_name, out.volume), out.click_sound ? "on" : "off");
     }
     if ((out.sfx == FROG_SFX_GIGGLE) && s_settings.click_sound) { mp_giggle(&s_music, now); }
+    if (out.save_game_best)
+    {
+      s_settings.game_best = out.game_best;
+      (void)settings_save(&s_settings, hw_nv_port());
+      APP_LOG("[game] new best %lu\n", (unsigned long)out.game_best);
+    }
     if (out.save_settings)   { s_settings.brightness = out.brightness; (void)settings_save(&s_settings, hw_nv_port()); }
     if (out.clock_adjust_min != 0) { (void)clock_adjust_minutes(&s_clock, out.clock_adjust_min); }
     if (ui_screen(&s_ui) != last_screen)

@@ -26,6 +26,7 @@
 #include "frog.h"
 #include "music.h"
 #include "show.h"
+#include "game.h"
 #include "gfx.h"
 
 /* How the device came up; decides the first screen. */
@@ -58,6 +59,7 @@ typedef enum
   UI_SCR_SHOW,
   UI_SCR_SOUND,          /* volume and interaction sounds */
   UI_SCR_ABOUT,          /* whose frog it is, firmware, device */
+  UI_SCR_GAME,           /* Frog Run */
   UI_SCR_COUNT,
 } UiScreen;
 
@@ -70,6 +72,7 @@ typedef enum
   UI_MENU_HOME,
   UI_MENU_SOUND,         /* shown after Brightness */
   UI_MENU_ABOUT,         /* after Sound, before Home */
+  UI_MENU_GAME,          /* after Music (only with Ui.game set) */
 } UiMenuItem;
 
 /* Read-only snapshot the app passes in every frame. */
@@ -89,6 +92,8 @@ typedef struct
   uint8_t    last_xmas_song;     /* Settings.last_xmas_song, for song_xmas_pick */
   Volume     volume;             /* Settings.volume */
   bool       click_sound;        /* Settings.click_sound: press clicks and the giggle */
+  bool       btn1_down;          /* debounced button levels (the game reads them raw) */
+  bool       btn2_down;
 } UiEnv;
 
 /* Requests from the Ui to the app, cleared by the app after each frame. */
@@ -109,6 +114,8 @@ typedef struct
   bool       sound_set;          /* Sound screen changed a setting: apply and save */
   Volume     volume;             /*   both values, the unchanged one too */
   bool       click_sound;
+  bool       save_game_best;     /* Frog Run: a new high score, save Ui.game's best */
+  uint32_t   game_best;
 } UiOutput;
 
 typedef struct
@@ -116,6 +123,7 @@ typedef struct
   Frog        *frog;
   MusicPlayer *music;
   Show        *show;
+  Game        *game;             /* Frog Run; NULL = no Game card. Set after ui_init. */
   uint32_t     rng;
   uint32_t     priv[24];         /* screen state, owned by ui.c */
 } Ui;
@@ -142,5 +150,7 @@ UiScreen   ui_screen(const Ui *u);
 UiMenuItem ui_menu_selected(const Ui *u);
 uint8_t    ui_list_selected(const Ui *u);       /* music list row; the last row is Back */
 Brightness ui_brightness_selected(const Ui *u);
+/* False on screens where a press is a game move, not a menu click. */
+bool       ui_button_clicks(const Ui *u);
 
 #endif /* APP_UI_H */
