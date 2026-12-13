@@ -76,11 +76,14 @@ APP_SRCS := $(filter-out src/main.c src/bringup.c,$(wildcard src/*.c)) \
 
 # UART log while awake: on by default; make app LOG=0 for production
 # (its own build folder, so switching never mixes objects).
+# SONGS=all puts every song in the Music menu, to listen to them on the board.
 LOG ?= 1
-APP_BUILD := $(if $(filter 0,$(LOG)),build/app_nolog,build/app)
+SONGS ?=
+APP_BUILD := $(if $(filter 0,$(LOG)),build/app_nolog,build/app)$(if $(filter all,$(SONGS)),_allsongs,)
+APP_DEFS := -DCFG_UART_LOG=$(LOG) $(if $(filter all,$(SONGS)),-DCFG_MENU_ALL_SONGS=1,)
 
 app:
-	$(MAKE) TARGET=frog BUILD=$(APP_BUILD) SRCS="$(APP_SRCS)" EXTRA_DEFS=-DCFG_UART_LOG=$(LOG)
+	$(MAKE) TARGET=frog BUILD=$(APP_BUILD) SRCS="$(APP_SRCS)" EXTRA_DEFS="$(APP_DEFS)"
 
 flash-app: app
 	STM32_Programmer_CLI -c port=SWD mode=UR -w $(APP_BUILD)/frog.hex -v -rst

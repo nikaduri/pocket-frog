@@ -372,7 +372,17 @@ static const uint8_t k_xmas[] =
   SONG_DECK_THE_HALLS, SONG_SANTA_CLAUS,
 };
 
+#if CFG_MENU_ALL_SONGS
+/* Listening build (make app SONGS=all): every song in the Music menu. */
+static const uint8_t k_menu[] =
+{
+  SONG_LONELY_DAY, SONG_BEST_OF_BOTH, SONG_HAPPY_BIRTHDAY,
+  SONG_JINGLE_BELLS, SONG_WE_WISH_YOU, SONG_LAST_CHRISTMAS, SONG_CAROL_OF_THE_BELLS,
+  SONG_DECK_THE_HALLS, SONG_SANTA_CLAUS,
+};
+#else
 static const uint8_t k_menu[] = { SONG_LONELY_DAY, SONG_BEST_OF_BOTH };
+#endif
 
 const SongDef *song_def(SongId id)
 {
