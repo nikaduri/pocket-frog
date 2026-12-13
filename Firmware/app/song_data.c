@@ -338,6 +338,101 @@ static const uint8_t k_best_of_both[] =
 #undef BB_HEY
 #undef BB_BOTH
 
+/* ===================================================== 3. No Surprises
+ * Radiohead, 1997. Melody (the top line of the right hand) from the piano
+ * score Nika sent (MuseScore, F major, 4/4, Andante moderato, 67 bars),
+ * intro arpeggio included. Ties are written as one longer note. Played a
+ * semitone down so the top D6 stays under 4.5 kHz (C# + 23). */
+#undef LO
+#undef SHIFT
+#define LO    G4
+#define SHIFT 23
+
+#define NS_ARP_A  N(A5,_8), N(C5,_8), N(F5,_8), N(C5,_8), N(A5,_8), N(C5,_8), N(F5,_8), N(C5,_8)
+#define NS_ARP_B  N(A5,_8), N(C5,_8), N(F5,_8), N(C5,_8), N(As4,_8), N(Cs5,_8), N(F5,_8), N(G5,_8)
+#define NS_HEART  N(A5,_2), N(C5,_4d), N(C5,_8)                        /* a heart that's */
+#define NS_FULL   N(A5,_8), N(A5,_4), N(G5,_4), N(F5,_4d)              /* full up like a */
+#define NS_LAND   N(A5,_2), N(As4,_2)                                  /* landfill */
+#define NS_PRETTY N(As5,_8), N(A5,_4), N(G5,_4), N(F5,_4d)
+#define NS_HOUSE  N(E5,_4), N(E5,_8), N(F5,_4), N(G5,_4d)
+#define NS_BUILD  N(A5,_8), N(A5,_4), N(As5,_4)
+#define NS_CRUN   N(As4,_8), N(Cs5,_8), N(F5,_8), N(G5,_8), N(C6,_8), N(As5,_8), N(A5,_8), N(C5,_8)
+#define NS_SILENT R(_4), R(_8), N(A5,_8), N(As5,_8), N(A5,_8), N(G5,_8)
+
+static const uint8_t k_no_surprises[] =
+{
+  NS_ARP_A, NS_ARP_B, NS_ARP_A,                                           /* 1-3 intro */
+  N(A5,_8), N(C5,_8), N(F5,_8), N(C5,_8), N(As4,_8), N(Cs5,_8), N(F5,_8), N(G5,_4), /* 4 (fermata) */
+  /* verse 1 */
+  NS_HEART, NS_FULL, NS_LAND, NS_FULL,                                    /* 5-8 */
+  N(As5,_2), N(D5,_2),                                                    /* 9 */
+  N(E5,_4), N(E5,_8), N(F5,_4), N(G5,_4d),                                /* 10 */
+  NS_ARP_A, NS_ARP_B,                                                     /* 11-12 */
+  /* verse 2 */
+  NS_HEART,                                                               /* 13 */
+  N(A5,_4), N(A5,_8), N(G5,_4), N(F5,_4d),                                /* 14 */
+  NS_LAND, NS_FULL,                                                       /* 15-16 */
+  N(As5,_2), N(D5,_2),                                                    /* 17 */
+  N(E5,_4), N(E5,_8), N(F5,_4), N(G5,_4), N(A5,_16), N(G5,_16),           /* 18 */
+  NS_ARP_A, NS_ARP_B,                                                     /* 19-20 */
+  NS_HEART,                                                               /* 21 */
+  N(A5,_4), N(A5,_8), N(G5,_4), N(F5,_4d),                                /* 22 */
+  NS_LAND, NS_FULL,                                                       /* 23-24 */
+  /* chorus */
+  NS_PRETTY,                                                              /* 25 */
+  N(E5,_4d), N(F5,_4), N(F5,_4), N(G5,_8),                                /* 26 */
+  NS_PRETTY,                                                              /* 27 */
+  N(E5,_8), N(E5,_4), N(F5,_4), N(G5,_4d),                                /* 28 */
+  NS_PRETTY, NS_HOUSE,                                                    /* 29-30 */
+  N(A5,_1), N(F5,_1), N(A5,_1), N(F5,_1),                                 /* 31-34 */
+  /* bridge */
+  N(A5,_2), N(A5,_4d), N(A5,_8),                                          /* 35 */
+  NS_BUILD, N(C6,_4d),                                                    /* 36 */
+  N(A5,_2), N(A5,_2),                                                     /* 37 */
+  NS_BUILD, N(A5,_4d),                                                    /* 38 */
+  /* chorus */
+  NS_PRETTY,                                                              /* 39 */
+  N(E5,_4), N(E5,_8), N(F5,_4), N(G5,_4), N(As5,_8),                      /* 40 */
+  NS_PRETTY,                                                              /* 41 */
+  N(E5,_8), N(E5,_4), N(F5,_4), N(G5,_4d),                                /* 42 */
+  NS_PRETTY, NS_HOUSE,                                                    /* 43-44 */
+  NS_ARP_A, NS_ARP_B,                                                     /* 45-46 */
+  /* interlude */
+  N(E5,_4), N(E5,_4), N(F5,_16), N(E5,_16), N(C5,_8), N(G4,_8), N(C5,_8), /* 47 */
+  NS_CRUN,                                                                /* 48 */
+  N(E5,_4), N(E5,_8), N(G4,_8), N(F5,_16), N(E5,_16), N(C5,_8), N(G4,_8), N(C5,_8), /* 49 */
+  NS_CRUN,                                                                /* 50 */
+  N(D5,_4d), N(D5,_8), N(As4,_8), N(A4,_8), N(As4,_8), N(C5,_8),          /* 51 */
+  N(D5,_4), N(Ds5,_4), N(F5,_4), N(G5,_4),                                /* 52 */
+  /* bridge again */
+  N(A5,_2), N(A5,_2),                                                     /* 53 */
+  NS_BUILD, N(A5,_4), N(A5,_8),                                           /* 54 */
+  N(A5,_2), N(A5,_2),                                                     /* 55 */
+  NS_BUILD, N(A5,_4d),                                                    /* 56 */
+  /* last chorus */
+  NS_PRETTY,                                                              /* 57 */
+  N(E5,_4), N(E5,_8), N(D6,_4), N(C6,_4), N(As5,_8),                      /* 58 */
+  NS_PRETTY,                                                              /* 59 */
+  N(E5,_4), N(E5,_8), N(D6,_4), N(C6,_4d),                                /* 60 */
+  NS_PRETTY, NS_HOUSE,                                                    /* 61-62 */
+  /* outro */
+  N(A5,_2), N(F5,_2),                                                     /* 63 */
+  NS_SILENT, N(As5,_8),                                                   /* 64 */
+  N(A5,_2), N(F5,_2),                                                     /* 65 */
+  NS_SILENT, N(As5,_4),                                                   /* 66 (fermata) */
+  N(A5,_1),                                                               /* 67 */
+};
+#undef NS_ARP_A
+#undef NS_ARP_B
+#undef NS_HEART
+#undef NS_FULL
+#undef NS_LAND
+#undef NS_PRETTY
+#undef NS_HOUSE
+#undef NS_BUILD
+#undef NS_CRUN
+#undef NS_SILENT
+
 /* ===================================================== catalogue */
 #undef LO
 #undef SHIFT
@@ -371,6 +466,7 @@ static const SongDef k_songs[SONG_COUNT] =
   [SONG_DECK_THE_HALLS]     = SONG_AT("Deck the Halls",      k_deck_the_halls,     B4,  17, 125U, 4U),
   [SONG_SANTA_CLAUS]        = SONG_AT("Santa Claus",         k_santa_claus,        B3,  36, 110U, 4U),
   [SONG_BEST_OF_BOTH]       = SONG_AT("Best of Both Worlds", k_best_of_both,       A3,  36, 121U, 4U),
+  [SONG_NO_SURPRISES]       = SONG_AT("No Surprises",        k_no_surprises,       G4,  23, 197U, 4U),
   [SONG_FANFARE]            = SONG_AT("Golden Fanfare",      k_fanfare,            G4,  17, 95U,  4U),
 };
 
@@ -379,7 +475,7 @@ static const char *const k_titles[SONG_COUNT] =
 {
   "Lonely Day", "Happy Birthday", "Jingle Bells", "We Wish You", "Last Christmas",
   "Carol of the Bells", "All I Want", "Feliz Navidad", "Deck the Halls", "Let It Snow",
-  "Santa Claus", "Best of Both Worlds", "Golden Fanfare",
+  "Santa Claus", "Best of Both Worlds", "No Surprises", "Golden Fanfare",
 };
 
 /* New Year rotation, in the priority order. */
@@ -393,12 +489,12 @@ static const uint8_t k_xmas[] =
 /* Listening build (make app SONGS=all): every song in the Music menu. */
 static const uint8_t k_menu[] =
 {
-  SONG_LONELY_DAY, SONG_BEST_OF_BOTH, SONG_HAPPY_BIRTHDAY,
+  SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_BEST_OF_BOTH, SONG_HAPPY_BIRTHDAY,
   SONG_JINGLE_BELLS, SONG_WE_WISH_YOU, SONG_LAST_CHRISTMAS, SONG_CAROL_OF_THE_BELLS,
   SONG_DECK_THE_HALLS, SONG_SANTA_CLAUS,
 };
 #else
-static const uint8_t k_menu[] = { SONG_LONELY_DAY, SONG_BEST_OF_BOTH };
+static const uint8_t k_menu[] = { SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_BEST_OF_BOTH };
 #endif
 
 const SongDef *song_def(SongId id)

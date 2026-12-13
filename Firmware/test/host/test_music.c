@@ -236,9 +236,13 @@ TEST(music_click)
 /* ------------------------------------------------------------ catalogue */
 TEST(music_catalogue_menu)
 {
-  CHECK_EQ_INT(2, song_menu_count());
+  CHECK_EQ_INT(3, song_menu_count());
   CHECK_EQ_INT(SONG_LONELY_DAY, song_menu_at(0));
-  CHECK_EQ_INT(SONG_BEST_OF_BOTH, song_menu_at(1));
+  CHECK_EQ_INT(SONG_NO_SURPRISES, song_menu_at(1));
+  CHECK_EQ_INT(SONG_BEST_OF_BOTH, song_menu_at(2));
+  CHECK_EQ_STR("No Surprises", song_title(SONG_NO_SURPRISES));
+  /* 67 bars of 4/4 plus the two fermatas (an eighth longer each) */
+  CHECK_EQ_INT((67 * 16 + 2 + 2) * 197, song_length_ms(SONG_NO_SURPRISES));
   CHECK_EQ_STR("Best of Both Worlds", song_title(SONG_BEST_OF_BOTH));
   CHECK_EQ_STR("Lonely Day", song_title(SONG_LONELY_DAY));
   CHECK_EQ_STR("Happy Birthday", song_title(SONG_HAPPY_BIRTHDAY));
@@ -272,12 +276,13 @@ TEST(music_catalogue_songs_are_sane)
     }
     uint32_t ms = len16 * d->sixteenth_ms;
     CHECK_EQ_INT(ms, song_length_ms((SongId)i));
-    /* every song between 15 s and 3 minutes; the golden fanfare 4..8 s */
+    /* every song between 15 s and 4 minutes (No Surprises, whole, is 3.5);
+     * the golden fanfare 4..8 s */
     if (i == (int)SONG_FANFARE) { CHECK(ms >= 4000U && ms <= 8000U); }
     else
     {
-      if ((ms < 15000U) || (ms > 180000U)) { printf("  %s: %u ms\n", d->title, (unsigned)ms); }
-      CHECK(ms >= 15000U && ms <= 180000U);
+      if ((ms < 15000U) || (ms > 240000U)) { printf("  %s: %u ms\n", d->title, (unsigned)ms); }
+      CHECK(ms >= 15000U && ms <= 240000U);
     }
     /* the buzzer is resonant at 4 kHz: stay in 1..4.5 kHz */
     if ((lo < 1000U) || (hi > 4500U)) { printf("  %s: %u..%u Hz\n", d->title, lo, hi); }
