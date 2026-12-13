@@ -320,6 +320,14 @@ Things learned during bring-up that only a hardware change can fix:
 - **Charger STAT** reads about 2.1 V when done, right at the 3.0 V MCU's
   input-high threshold. A different divider, or reading it with the ADC
   (PB0 = ADC1_IN17), would be safer.
+- **The coin cell's net sits next to the OLED supply.** On the board-to-board
+  connector (top CON1, bottom CON3), pin 1 is RTC_1.5V (BT1 +) and pin 2 is
+  VDD_SW. Fitting the cell with the boards mated made the OLED go dark, which
+  points to the cell's + reaching VDD_SW. Refitting it with the top board off
+  cured it. Put a GND pin between the two, or move RTC_1.5V away from VDD_SW,
+  and add about 1 kΩ in series with VBACKUP. The RV-3028 draws only nA from
+  it, and the resistor limits any short. Until then, fit BT1 with the top
+  board unplugged and the LiPo disconnected.
 - CON1/CON2/CON3 are labelled "CON_1x6_2mm" but use 5-pin footprints. The
   netlist matches.
 
