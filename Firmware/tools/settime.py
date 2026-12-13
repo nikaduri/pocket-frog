@@ -149,6 +149,7 @@ def main():
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--demo", choices=["birthday", "newyear"],
                     help="watch a show: set the clock to 8 s before its midnight (run plain settime afterwards)")
+    ap.add_argument("--year", type=int, help="with --demo: the year the show happens in (New Year: the new year)")
     a = ap.parse_args()
 
     if a.self_test:
@@ -170,6 +171,8 @@ def main():
     demo = None
     if a.demo:
         year = to_georgia(now_utc()).year
+        if a.year:
+            year = a.year - 1 if a.demo == "newyear" else a.year
         if a.demo == "birthday":
             demo = dt.datetime(year, BIRTHDAY_MONTH, BIRTHDAY_DAY) - dt.timedelta(seconds=8)
         else:
