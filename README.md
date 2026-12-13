@@ -39,7 +39,7 @@ firmware is register-level C with no HAL, plus about 250 host unit tests.
 |---|---|
 | **Sleeps** | Between wakes the MCU is in Shutdown (about 16 nA). Only BTN1 and the RTC can wake it. |
 | **Birthday show** | At 00:00 on the birthday the RV-3028 alarm wakes the board for a ~45 s show: a candle in the dark, the frog carries in the cake, Happy Birthday while it claps, the age counts up with sparkles and confetti, the candle is blown out, and the frog hugs the number. There is no text, only pictures and the number. |
-| **New Year show** | At 00:00 on January 1st: 3-2-1, fireworks (rockets, rings, stars, hearts), the new year bursts out of a rocket, then a random Christmas song with the frog in a party hat waving a sparkler. |
+| **New Year show** | Wakes at 23:59:54 on December 31st and counts 3, 2, 1 on the last three real seconds (synced to the RTC), then at 00:00:00 fireworks (rockets, rings, stars, hearts), the new year bursts out of a rocket, then a random Christmas song with the frog in a party hat waving a sparkler. A replay on January 1st (BTN1 or Party) skips the countdown and opens on the fireworks. |
 | **Replay** | A BTN1 wake on the day of an event replays the whole show, and on that day Menu > Party plays it again. |
 | **Home** | The frog idles with random moves: blinking, hello, singing, sneezing, napping and more. BTN2 boops it, and each boop picks one of eight reactions (hearts, giggle, wink, dizzy, shy...) with a giggle sound. |
 | **Music** | Songs on the buzzer, with a now-playing screen, progress bar and a dancing frog in headphones that bows at the end. |
