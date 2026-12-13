@@ -188,19 +188,20 @@ static const uint8_t k_we_wish_you[] =
 };
 
 /* ===================================================== 5. Last Christmas
- * Wham!, chorus, written in C, two octaves up. By ear. */
+ * Wham!, chorus, in D major like the record (D Bm Em A): F# and C#, not
+ * F and C. Two octaves up. */
 #undef LO
 #undef SHIFT
 #define LO    A4
 #define SHIFT 24
 #define LC_CHORUS                                                                \
   N(E5,_4d), N(E5,_8), N(D5,_4), R(_8), N(A4,_8),                                 \
-  N(E5,_8), N(E5,_8), N(F5,_8), N(D5,_8), TIE(_4), R(_8), N(B4,_8),              \
-  N(B4,_8), N(E5,_8), N(E5,_8), N(F5,_8), N(D5,_4), R(_8), N(C5,_8),              \
-  N(D5,_8), N(C5,_8), N(B4,_8), N(C5,_8), N(A4,_4d), R(_8),                       \
+  N(E5,_8), N(E5,_8), N(Fs5,_8), N(D5,_8), TIE(_4), R(_8), N(B4,_8),              \
+  N(B4,_8), N(E5,_8), N(E5,_8), N(Fs5,_8), N(D5,_4), R(_8), N(Cs5,_8),              \
+  N(D5,_8), N(Cs5,_8), N(B4,_8), N(Cs5,_8), N(A4,_4d), R(_8),                       \
   N(E5,_4d), N(E5,_8), N(D5,_4), R(_8), N(A4,_8),                                 \
-  N(E5,_8), N(E5,_8), N(F5,_8), N(D5,_8), TIE(_4), R(_8), N(B4,_8),              \
-  N(C5,_8), N(D5,_8), N(C5,_8), N(B4,_8), N(C5,_8), N(B4,_8), N(A4,_8), N(B4,_8), \
+  N(E5,_8), N(E5,_8), N(Fs5,_8), N(D5,_8), TIE(_4), R(_8), N(B4,_8),              \
+  N(Cs5,_8), N(D5,_8), N(Cs5,_8), N(B4,_8), N(Cs5,_8), N(B4,_8), N(A4,_8), N(B4,_8), \
   N(A4,_2d), R(_4)
 static const uint8_t k_last_christmas[] = { LC_CHORUS, LC_CHORUS };
 
