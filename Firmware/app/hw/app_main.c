@@ -93,6 +93,27 @@ static void sleep_now(bool display_was_on)
   hw_shutdown(btn1_free);
 }
 
+/* Drift trim on a trusted clock; saves the reference when it moved. */
+static void trim_clock(void)
+{
+  uint32_t a = s_settings.trim_anchor;
+  int k = clock_trim(&s_clock, &a);
+  (void)k;   /* only logged */
+  if (k > 0) { APP_LOG("[clock] drift trim +%d s\n", k); log_time("trimmed", clock_now(&s_clock)); }
+  if (a != s_settings.trim_anchor) { s_settings.trim_anchor = a; (void)settings_save(&s_settings, hw_nv_port()); }
+}
+
+/* The clock was just set by hand or by the PC: drift is counted from now. */
+static void trim_restart(void)
+{
+  uint32_t a = 0U;
+  if (clock_is_trusted(&s_clock) && dt_to_seconds(clock_now(&s_clock), &a))
+  {
+    s_settings.trim_anchor = a;
+    (void)settings_save(&s_settings, hw_nv_port());
+  }
+}
+
 static void fill_env(UiEnv *e)
 {
   uint8_t age = 0U;
@@ -154,6 +175,7 @@ int main(void)
   clock_init(&s_clock, hw_rtc_port());
   (void)clock_refresh(&s_clock);
   log_time(clock_is_trusted(&s_clock) ? "rtc" : "rtc UNTRUSTED", clock_now(&s_clock));
+  trim_clock();
   APP_LOG("[boot] brightness %u, volume %s, clicks %s\n", (unsigned)s_settings.brightness,
           NAME(k_vol_name, s_settings.volume), s_settings.click_sound ? "on" : "off");
 
@@ -207,8 +229,9 @@ int main(void)
     /* make settime: the PC wrote a time into the mailbox over SWD */
     if (settime_take(hw_settime_mailbox(), &set_to))
     {
-      bool ok = clock_set(&s_clock, &set_to);
+      bool ok = (clock_set(&s_clock, &set_to) == CLOCK_OK);
       log_time(ok ? "settime" : "settime FAILED", &set_to);
+      if (ok) { trim_restart(); }
     }
 
     /* Live New Year countdown: read the RTC every frame to catch the exact
@@ -294,7 +317,7 @@ int main(void)
       APP_LOG("[game] new best %lu\n", (unsigned long)out.game_best);
     }
     if (out.save_settings)   { s_settings.brightness = out.brightness; (void)settings_save(&s_settings, hw_nv_port()); }
-    if (out.clock_adjust_min != 0) { (void)clock_adjust_minutes(&s_clock, out.clock_adjust_min); }
+    if ((out.clock_adjust_min != 0) && (clock_adjust_minutes(&s_clock, out.clock_adjust_min) == CLOCK_OK)) { trim_restart(); }
     if (ui_screen(&s_ui) != last_screen)
     {
       last_screen = ui_screen(&s_ui);

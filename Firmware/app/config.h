@@ -29,6 +29,17 @@
 #define CFG_MIN_AGE             18U
 #define CFG_UTC_OFFSET_MIN      240     /* used only by the settime tool */
 
+/* Drift trim. This board's RV-3028 ran 248 ppm slow (its crystal took solder
+ * heat during assembly). Its EEPROM offset is now at the chip's maximum,
+ * +243 ppm, which leaves it this many parts per billion slow (measured
+ * 2026-12-18 against NTP: -8.4 ppm, about 0.7 s a day). clock_trim() adds
+ * the whole seconds back on a wake, counted from the last settime / clock
+ * fix. 0 turns the trim off. Retune: settime, wait a week or two, measure
+ * the error e (s) after d days: PPB += e / (d * 86400) * 1e9. */
+#define CFG_RTC_SLOW_PPB        8400U
+/* More than this owed at once means a bad reference: start over instead. */
+#define CFG_RTC_TRIM_MAX_S      3600U
+
 /* An RTC alarm wake counts as the event only this many seconds after its
  * 00:00:00 start (boot takes well under a second). */
 #define CFG_EVENT_WAKE_GRACE_S  120U

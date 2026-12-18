@@ -642,3 +642,80 @@ TEST(clock_rtc_fired_peeks_without_clearing)
   f.dead = true;
   CHECK(!clock_rtc_fired(&c));                        /* no answer: not proof of an RTC wake */
 }
+
+/* ------------------------------------------------------------ drift trim */
+#define TRIM_PER ((uint32_t)(1000000000UL / CFG_RTC_SLOW_PPB))
+
+TEST(clock_trim_unknown_anchor_starts_from_now)
+{
+  DateTime t = mk(2027, 3, 1, 12, 0, 0);
+  uint32_t a = 0U, now_s = 0U;
+  boot(&t);
+  CHECK_EQ_INT(0, clock_trim(&c, &a));            /* untrusted: nothing */
+  CHECK_EQ_INT(0, (long long)a);
+  (void)clock_refresh(&c);
+  CHECK_EQ_INT(0, clock_trim(&c, &a));
+  (void)dt_to_seconds(&t, &now_s);
+  CHECK_EQ_INT(now_s, a);
+  CHECK_EQ_INT(0, f.n_step);
+}
+
+TEST(clock_trim_adds_owed_seconds_at_a_tick_and_carries_the_fraction)
+{
+  DateTime t = mk(2027, 3, 1, 12, 0, 0);
+  uint32_t a = 0U, a0;
+  boot(&t);
+  (void)clock_refresh(&c);
+  (void)clock_trim(&c, &a);
+  a0 = a;
+
+  /* just under one second owed: nothing */
+  fake_rtc_advance_ms(&f, (uint64_t)(TRIM_PER - 1U) * 1000U);
+  (void)clock_refresh(&c);
+  CHECK_EQ_INT(0, clock_trim(&c, &a));
+  CHECK_EQ_INT(a0, a);
+
+  /* 2.5 periods: two seconds, half a period carried */
+  fake_rtc_advance_ms(&f, (uint64_t)(TRIM_PER + TRIM_PER / 2U + 1U) * 1000U + 300U);
+  (void)clock_refresh(&c);
+  {
+    DateTime before = *clock_now(&c);
+    CHECK_EQ_INT(2, clock_trim(&c, &a));
+    CHECK_EQ_INT(1, f.n_step);
+    CHECK_EQ_INT(0, f.phase_ms);                  /* written right at the tick */
+    CHECK_EQ_INT(3, secs_after(clock_now(&c), before));   /* the tick + 2 */
+  }
+  CHECK_EQ_INT(a0 + 2U * TRIM_PER, a);
+  CHECK(clock_is_trusted(&c));
+}
+
+TEST(clock_trim_bad_anchor_restarts)
+{
+  DateTime t = mk(2027, 3, 1, 12, 0, 0);
+  uint32_t now_s = 0U, a;
+  boot(&t);
+  (void)clock_refresh(&c);
+  (void)dt_to_seconds(&t, &now_s);
+  a = now_s + 100U;                                /* clock was set back */
+  CHECK_EQ_INT(0, clock_trim(&c, &a));
+  CHECK_EQ_INT(now_s, a);
+  a = now_s - (CFG_RTC_TRIM_MAX_S + 1U) * TRIM_PER; /* absurdly much owed */
+  CHECK_EQ_INT(0, clock_trim(&c, &a));
+  CHECK_EQ_INT(now_s, a);
+  CHECK_EQ_INT(0, f.n_step);
+}
+
+TEST(clock_trim_bus_error_keeps_the_anchor)
+{
+  DateTime t = mk(2027, 3, 1, 12, 0, 0);
+  uint32_t now_s = 0U, a;
+  boot(&t);
+  (void)clock_refresh(&c);
+  (void)dt_to_seconds(&t, &now_s);
+  a = now_s - 3U * TRIM_PER;
+  f.fail_next = 1;
+  CHECK(clock_trim(&c, &a) < 0);
+  CHECK_EQ_INT(now_s - 3U * TRIM_PER, a);
+  CHECK(same(clock_now(&c), &t));
+  CHECK_EQ_INT(3, clock_trim(&c, &a));
+}

@@ -52,6 +52,15 @@ static void encode_best(uint32_t v, uint8_t b[SETTINGS_BEST_SIZE])
   b[3] = settings_crc8(b, 3U);
 }
 
+static void encode_trim(uint32_t v, uint8_t b[SETTINGS_TRIM_SIZE])
+{
+  b[0] = (uint8_t)v;
+  b[1] = (uint8_t)(v >> 8);
+  b[2] = (uint8_t)(v >> 16);
+  b[3] = (uint8_t)(v >> 24);
+  b[4] = settings_crc8(b, 4U);
+}
+
 /* Writes the bytes of a block that differ from the shadow (all of them
  * when the chip state is unknown). Returns 0 or the first port error. */
 static int write_block(const NvPort *nv, uint8_t addr, const uint8_t *val, uint8_t *shadow,
@@ -113,6 +122,21 @@ bool settings_load(Settings *s, const NvPort *nv)
     else { ok = false; }
   }
 
+  {
+    uint8_t b[SETTINGS_TRIM_SIZE];
+    if (nv->eeprom_read(nv->ctx, SETTINGS_TRIM_ADDR, b, SETTINGS_TRIM_SIZE) == 0)
+    {
+      /* never written: CRC fails, the reference is unknown (not an error) */
+      if (settings_crc8(b, 4U) == b[4])
+      {
+        s->trim_anchor = (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
+        memcpy(s->priv.trim, b, sizeof(b));
+        s->priv.known |= SETTINGS_KNOWN_TRIM;
+      }
+    }
+    else { ok = false; }
+  }
+
   for (uint8_t i = 0U; i < 2U; i++)
   {
     uint8_t raw;
@@ -139,6 +163,15 @@ int settings_save(Settings *s, const NvPort *nv)
     int st;
     encode_best(s->game_best, b);
     st = write_block(nv, SETTINGS_BEST_ADDR, b, s->priv.best, SETTINGS_BEST_SIZE, &s->priv.known, SETTINGS_KNOWN_BEST);
+    if (err == 0) { err = st; }
+  }
+
+  if ((s->trim_anchor != 0U) || ((s->priv.known & SETTINGS_KNOWN_TRIM) != 0U))
+  {
+    uint8_t b[SETTINGS_TRIM_SIZE];
+    int st;
+    encode_trim(s->trim_anchor, b);
+    st = write_block(nv, SETTINGS_TRIM_ADDR, b, s->priv.trim, SETTINGS_TRIM_SIZE, &s->priv.known, SETTINGS_KNOWN_TRIM);
     if (err == 0) { err = st; }
   }
 

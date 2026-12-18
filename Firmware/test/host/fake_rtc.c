@@ -241,6 +241,17 @@ static int p_stop_countdown(void *ctx)
   return 0;
 }
 
+static int p_step_on_tick(void *ctx, int32_t seconds)
+{
+  FakeRtc *f = ctx;
+  if (begin(f) != 0) { return -1; }
+  f->n_step++;
+  fake_rtc_advance_ms(f, (uint64_t)(1000U - f->phase_ms));   /* to the next tick */
+  f->secs = (uint32_t)((int64_t)f->secs + seconds);
+  f->phase_ms = 0U;
+  return 0;
+}
+
 void fake_rtc_init(FakeRtc *f, const DateTime *start)
 {
   memset(f, 0, sizeof(*f));
@@ -253,5 +264,6 @@ void fake_rtc_init(FakeRtc *f, const DateTime *start)
   f->port.disable_alarm = p_disable_alarm;
   f->port.start_countdown = p_start_countdown;
   f->port.stop_countdown = p_stop_countdown;
+  f->port.step_on_tick = p_step_on_tick;
   if (start != NULL) { fake_rtc_set_now(f, start, 0U); }
 }

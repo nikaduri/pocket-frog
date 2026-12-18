@@ -244,3 +244,24 @@ TEST(settings_game_best_has_its_own_block)
   (void)settings_load(&s, &f.port);
   CHECK_EQ_INT(0, s.game_best);
 }
+
+TEST(settings_trim_anchor_roundtrip_and_unknown)
+{
+  FakeNv f;
+  Settings s, r;
+  fake_nv_init(&f);
+  (void)settings_load(&s, &f.port);
+  CHECK_EQ_INT(0, (long long)s.trim_anchor);       /* never written */
+  s.trim_anchor = 0x89ABCDEFUL;
+  CHECK_EQ_INT(0, settings_save(&s, &f.port));
+  (void)settings_load(&r, &f.port);
+  CHECK_EQ_INT(0x89ABCDEFLL, (long long)r.trim_anchor);
+  CHECK_EQ_INT(0, r.game_best);
+  f.ee_writes = 0;
+  r.trim_anchor = 0x89ABCDF0UL;                   /* one byte differs */
+  CHECK_EQ_INT(0, settings_save(&r, &f.port));
+  CHECK_EQ_INT(2, f.ee_writes);                   /* that byte and the CRC */
+  f.ee[SETTINGS_TRIM_ADDR + 4U] ^= 0xFFU;         /* corrupt CRC: unknown */
+  (void)settings_load(&r, &f.port);
+  CHECK_EQ_INT(0, (long long)r.trim_anchor);
+}

@@ -62,7 +62,7 @@ typedef struct
   uint16_t ms_per_call;   /* time each port call takes */
 
   /* counters for the tests */
-  uint32_t n_calls, n_set_time, n_set_alarm, n_disable_alarm, n_start_cd, n_stop_cd;
+  uint32_t n_calls, n_set_time, n_set_alarm, n_disable_alarm, n_start_cd, n_stop_cd, n_step;
   uint32_t n_af, n_tf;    /* times AF / TF got set */
 } FakeRtc;
 

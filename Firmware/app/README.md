@@ -88,6 +88,11 @@ with the other settings.
   then writes a `SetTimeMailbox` at `g_settime_mailbox` (`.noinit`, start of RAM, address read from
   the .map). The awake firmware applies it with `clock_set()` and clears the magic; the tool checks that.
   `python tools/settime.py --dry-run` shows the time and words without a probe.
+* Drift: this board's RV-3028 ran 248 ppm slow (solder heat on its package). Its EEPROM offset
+  (36h/37h) was set to the maximum, +243 ppm, over SWD on 2026-12-18, leaving about -8.4 ppm.
+  `clock_trim()` adds the rest back on each wake (`CFG_RTC_SLOW_PPB`): whole seconds, written
+  right after a 1 Hz tick, counted from the last settime / clock fix (reference in user EEPROM
+  08h..0Ch). `RV3028_ConfigureBackup()` keeps EEOffset[0], so a settime never undoes the offset.
 * The date alarm has no month, so the birthday alarm also fires on the 20th of every month;
   `clock_wake_cause()` returns `CLOCK_WAKE_FALSE_ALARM` for those and the app sleeps again.
 * Less than `CFG_EVENT_NEAR_S` before an event, `clock_arm_for_sleep()` uses the 1 Hz countdown

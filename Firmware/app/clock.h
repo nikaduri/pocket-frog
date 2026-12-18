@@ -58,6 +58,10 @@ typedef struct
   int (*disable_alarm)(void *ctx);
   int (*start_countdown)(void *ctx, uint16_t seconds); /* 1 Hz, one shot, INT enabled */
   int (*stop_countdown)(void *ctx);
+  /* Waits for the next 1 Hz tick (about 1.1 s at most), then adds `seconds`
+   * to the time read at that tick and writes it back at once, so the
+   * prescaler restart costs only the few ms the write takes. */
+  int (*step_on_tick)(void *ctx, int32_t seconds);
 } RtcPort;
 
 typedef enum
@@ -127,6 +131,16 @@ bool        clock_age(const Clock *c, uint8_t *age);
 /* Sets the time (validated, must be sane), clears PORF and AF, re-arms the
  * date alarm. Rejected input returns its error and changes nothing. */
 ClockStatus clock_set(Clock *c, const DateTime *t);
+/* Drift trim (CFG_RTC_SLOW_PPB). *anchor_s is the RTC time, in seconds
+ * since 2000, when the clock was last right (settime, clock fix, or the
+ * last trim with the fraction still owed carried in it); 0 = unknown.
+ * Call after clock_refresh. When a whole second or more is owed it adds
+ * them at a tick and moves *anchor_s on; an unknown or bad anchor (in the
+ * future, or far too much owed) restarts from now. Untrusted clock: does
+ * nothing. Returns the seconds added, 0, or <0 on a bus error. The caller
+ * saves *anchor_s when it changed. */
+int         clock_trim(Clock *c, uint32_t *anchor_s);
+
 /* Hidden clock fix screen: +/- whole minutes, keeps seconds (the write
  * restarts the RTC's sub-second divider, so a press can lose < 1 s). */
 ClockStatus clock_adjust_minutes(Clock *c, int16_t minutes);

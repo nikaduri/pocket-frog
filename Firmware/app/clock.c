@@ -279,6 +279,32 @@ ClockStatus clock_set(Clock *c, const DateTime *t)
   return c->status;
 }
 
+/* ------------------------------------------------------------ drift trim */
+int clock_trim(Clock *c, uint32_t *anchor_s)
+{
+  uint32_t now_s, k, per;
+  DateTime t;
+
+  if ((CFG_RTC_SLOW_PPB == 0U) || !clock_is_trusted(c) || !dt_to_seconds(&c->now, &now_s)) { return 0; }
+  if ((*anchor_s == 0U) || (*anchor_s > now_s)) { *anchor_s = now_s; return 0; }
+
+  per = 1000000000UL / CFG_RTC_SLOW_PPB;          /* RTC seconds per second lost */
+  k = (now_s - *anchor_s) / per;
+  if (k == 0U) { return 0; }
+  t = c->now;
+  if ((k > CFG_RTC_TRIM_MAX_S) || !dt_add_seconds(&t, (int32_t)k) || !cal_time_is_sane(&t))
+  {
+    *anchor_s = now_s;
+    return 0;
+  }
+  /* No retry: a write that went through but reported an error would add
+   * the seconds twice. The anchor stays, so the next wake tries again. */
+  if (c->rtc->step_on_tick(c->rtc->ctx, (int32_t)k) != 0) { return -1; }
+  *anchor_s += k * per;
+  (void)clock_refresh(c);
+  return (int)k;
+}
+
 ClockStatus clock_adjust_minutes(Clock *c, int16_t minutes)
 {
   ClockStatus st = clock_refresh(c);

@@ -41,6 +41,12 @@
  *   +0..+2 score, little endian   +3 CRC-8 over +0..+2 */
 #define SETTINGS_BEST_ADDR    0x04U
 #define SETTINGS_BEST_SIZE    4U
+#define SETTINGS_KNOWN_TRIM   0x10U
+/* Drift trim reference (clock_trim), its own block (written on a settime,
+ * a clock fix, and each trim, about every 1.4 days):
+ *   +0..+3 seconds since 2000, little endian   +4 CRC-8 over +0..+3 */
+#define SETTINGS_TRIM_ADDR    0x08U
+#define SETTINGS_TRIM_SIZE    5U
 
 typedef enum
 {
@@ -66,10 +72,12 @@ typedef struct
   uint8_t    battery_saved;   /* user RAM 0: batt_saved(), 0xFF = unknown */
   uint8_t    last_xmas_song;  /* user RAM 1: index, so New Year never repeats */
   uint32_t   game_best;       /* EEPROM: Frog Run high score, 0 = none yet */
+  uint32_t   trim_anchor;     /* EEPROM: clock_trim reference, 0 = unknown */
   struct
   {
     uint8_t ee[SETTINGS_EE_SIZE];  /* EEPROM block as last read/written */
     uint8_t best[SETTINGS_BEST_SIZE];
+    uint8_t trim[SETTINGS_TRIM_SIZE];
     uint8_t ram[2];                /* user RAM bytes as last read/written */
     uint8_t known;                 /* SETTINGS_KNOWN_* bits: shadow matches the chip */
   } priv;                          /* owned by settings.c */
