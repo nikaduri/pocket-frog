@@ -433,6 +433,336 @@ static const uint8_t k_no_surprises[] =
 #undef NS_CRUN
 #undef NS_SILENT
 
+/* ===================================================== 4. 21 Guns
+ * Green Day, 2009. Vocal line from the piano/vocal/guitar score Nika sent
+ * (F major, 4/4, moderately slow, quarter = 84, 80 bars): intro, both
+ * verses and choruses (the repeat written out), bridge, the piano interlude
+ * an octave up, the quiet verse and the last choruses. Two octaves up. */
+#undef LO
+#undef SHIFT
+#define LO    D4
+#define SHIFT 24
+
+#define GN_INTRO  N(F4,_2), N(D4,_2), N(A4,_2), N(E4,_2), N(F4,_2), N(D4,_2), N(A4,_2), N(E4,_2)
+#define GN_DO     R(_4), N(F4,_8), N(F4,_8), N(D5,_4), N(D5,_8), N(C5,_8)        /* Do you know what's worth */
+#define GN_FIGHT1 N(C5,_8), N(As4,_8), N(A4,_8), N(G4,_4d), R(_4)                 /* fighting for */
+#define GN_WHEN   R(_4), N(F4,_8), N(F4,_8), N(D5,_4), N(D5,_4)                   /* when it's not worth */
+#define GN_DYING  N(A4,_8), N(As4,_8), N(C5,_8), N(G4,_4d), R(_4)                 /* dying for? */
+#define GN_AWAY   N(C5,_8), N(As4,_8), N(A4,_8), N(G4,_4), R(_8), N(A4,_16), N(G4,_8), N(G4,_16) /* breath away, and you feel */
+#define GN_SUFF   TIE(_8), N(F4,_8), N(F4,_8), N(D4,_8), N(F4,_8), N(D4,_8), N(A4,_8), N(A4,_8)   /* yourself suffocating? */
+#define GN_ONE    N(F4,_4), R(_4), N(A4,_8), N(As4,_8), N(C5,_8), N(F5,_8)        /* One, twenty-one guns */
+#define GN_LAY    TIE(_4), R(_4), N(C5,_8), N(A4,_8), N(F4,_8), N(C5,_8)          /* lay down your arms */
+#define GN_GIVE   N(D5,_4), R(_4), N(C5,_8), N(As4,_8), N(A4,_8), N(G4,_8)        /* give up the */
+#define GN_FIGHT  N(A4,_8), N(G4,_4d), R(_2)                                      /* fight */
+#define GN_YOU    N(A4,_8), N(G4,_4d), R(_4), N(A4,_16), N(G4,_8), N(G4,_16),     /* sky, you and */ \
+                  TIE(_8), N(F4,_4d), TIE(_4), R(_4)                              /* I */
+#define GN_TRY    R(_4), N(D5,_8), N(E5,_8), N(F5,_4), N(D5,_8), N(C5,_8)         /* Did you try to */
+#define GN_PNO_A  N(F5,_8), N(D5,_8), N(F5,_8), N(D5,_8), N(E5,_4), N(F5,_8), N(D5,_8)
+#define GN_PNO_B  TIE(_8), N(As4,_8), N(D5,_8), N(As4,_8), N(C5,_8), N(A4,_8), N(F4,_4)
+#define GN_PNO_C  N(E5,_4), N(E5,_4), N(E5,_8), N(F5,_8), N(G5,_4)
+#define GN_VERSE  GN_DO, GN_FIGHT1, GN_WHEN, GN_DYING, GN_WHEN, GN_AWAY, GN_SUFF, \
+                  TIE(_8), N(G4,_4d), R(_2),                                      /* 12: -ing? */ \
+                  R(_4), N(F4,_8), N(F4,_8), N(C5,_8), N(D5,_8), N(D5,_8), N(C5,_8), /* Does the pain weigh */ \
+                  GN_FIGHT1,                                                      /* out the pride? */ \
+                  R(_4), N(F4,_8), N(F4,_8), N(D5,_4), N(D5,_8), N(D5,_8),        /* And you look for a */ \
+                  GN_DYING,                                                       /* place to hide? */ \
+                  R(_4), N(F4,_8), N(F4,_8), N(F5,_4), N(D5,_8), N(C5,_8),        /* Did someone break your */ \
+                  GN_AWAY,                                                        /* heart inside? You're in */ \
+                  TIE(_8), N(F4,_4d), R(_2),                                      /* ruins */ \
+                  R(_1)
+#define GN_CHORUS GN_ONE, GN_LAY, GN_GIVE, GN_FIGHT, GN_ONE, GN_LAY, GN_GIVE, GN_YOU
+
+static const uint8_t k_21_guns[] =
+{
+  GN_INTRO,                                                               /* 1-4 */
+  GN_VERSE, GN_CHORUS, R(_1),                                             /* 5-30 */
+  GN_VERSE, GN_CHORUS, R(_1),                                             /* 5-29, 31 */
+  /* bridge */
+  GN_TRY, GN_FIGHT1,                                                      /* 32-33 live on your own */
+  R(_4), N(D5,_8), N(E5,_8), N(F5,_4), N(D5,_8), N(D5,_8),                /* 34 when you burned down the */
+  N(C5,_4), N(C5,_8), N(C5,_8), N(Cs5,_4), R(_4),                         /* 35 house and home? */
+  GN_TRY,                                                                 /* 36 Did you stand too */
+  N(C5,_8), N(C5,_8), N(C5,_8), N(C5,_8), N(Cs5,_8), R(_8), N(C5,_16), N(C5,_8), N(D5,_16), /* 37 close to the fire? Like a */
+  TIE(_8), N(D5,_8), N(D5,_8), N(C5,_8), N(D5,_4), N(F5,_8), N(F5,_8),    /* 38 liar looking for forgive- */
+  TIE(_8), N(E5,_4), R(_8), N(D5,_4), N(E5,_8), N(F5,_8),                 /* 39 -ness from a stone */
+  TIE(_2d), R(_4),                                                        /* 40 */
+  /* piano interlude, an octave up */
+  GN_PNO_A, GN_PNO_B, GN_PNO_C,                                           /* 41-43 */
+  N(F4,_8), N(C5,_8), N(A5,_8), N(F5,_8), N(G5,_4), N(A5,_8), N(F5,_8),   /* 44 */
+  TIE(_8), N(D5,_8), N(F5,_8), N(D5,_8), N(E5,_4), N(F5,_8), N(D5,_8),    /* 45 */
+  GN_PNO_B, GN_PNO_C,                                                     /* 46-47 */
+  N(As4,_8), N(D5,_8), N(F5,_8), N(As4,_8), N(C5,_8), N(A4,_8), N(F4,_4), /* 48 */
+  N(E5,_4), N(Cs5,_4), N(E5,_4), N(Cs5,_4),                               /* 49 (A major) */
+  GN_INTRO,                                                               /* 50-53 */
+  /* quiet verse */
+  GN_DO, GN_FIGHT1,                                                       /* 54-55 When it's time to live and let die */
+  GN_DO, GN_DYING,                                                        /* 56-57 and you can't get another try */
+  R(_4), N(D5,_8), N(E5,_8), N(F5,_4), N(D5,_8), N(D5,_8),                /* 58 something inside this */
+  GN_AWAY,                                                                /* 59 heart has died, you're in */
+  TIE(_8), N(F4,_4d), R(_2),                                              /* 60 ruins */
+  R(_1),                                                                  /* 61 */
+  /* last choruses */
+  GN_ONE, GN_LAY, GN_GIVE, GN_FIGHT, GN_ONE, GN_LAY, GN_GIVE, GN_FIGHT,   /* 62-69 */
+  GN_ONE, GN_LAY, GN_GIVE, GN_FIGHT, GN_ONE,                              /* 70-74 */
+  N(G5,_8), N(F5,_8), R(_4), N(C5,_8), N(A4,_8), N(F4,_8), N(C5,_8),      /* 75 throw up your arms */
+  GN_GIVE, GN_YOU,                                                        /* 76-78 into the sky, you and I */
+};
+#undef GN_INTRO
+#undef GN_DO
+#undef GN_FIGHT1
+#undef GN_WHEN
+#undef GN_DYING
+#undef GN_AWAY
+#undef GN_SUFF
+#undef GN_ONE
+#undef GN_LAY
+#undef GN_GIVE
+#undef GN_FIGHT
+#undef GN_YOU
+#undef GN_TRY
+#undef GN_PNO_A
+#undef GN_PNO_B
+#undef GN_PNO_C
+#undef GN_VERSE
+#undef GN_CHORUS
+
+/* ===================================================== 5. Selfless
+ * The Strokes, 2020. From the piano arrangement Nika sent (Anthony Ty, E
+ * major, 4/4, 109 bars): the arpeggio intro, the verse melody (left hand in
+ * verse 1) an octave up, and the top line of the choruses. Grace notes are
+ * left out and the last five-bar hold is two bars. About 122 bpm, the
+ * record's tempo. Played in C# (E + 21) so the top E6 stays under 4.5 kHz. */
+#undef LO
+#undef SHIFT
+#define LO    E4
+#define SHIFT 21
+
+#define SF_ARP    N(A4,_8), N(Cs5,_8), N(Fs5,_8), N(A4,_8), N(Cs5,_8), N(Fs5,_8), N(A4,_8), N(Cs5,_8), \
+                  N(A4,_8), N(Ds5,_8), N(Fs5,_8), N(A4,_8), N(Ds5,_8), N(Fs5,_8), N(A4,_8), N(Ds5,_8), \
+                  N(B4,_8), N(E5,_8), N(Gs5,_8), N(B4,_8), N(E5,_8), N(Gs5,_8), N(B4,_8), N(E5,_8),    \
+                  N(B4,_8), N(Ds5,_8), N(Gs5,_8), N(B4,_8), N(Ds5,_8), N(Gs5,_8), N(B4,_8), N(Ds5,_8)
+/* verse phrase: "... | E E F# G# G# | (hold) F# | . E D# C#" (bars 10-12) */
+#define SF_RISE   TIE(_8), N(E5,_4), N(Fs5,_4), N(Gs5,_4), N(Gs5,_8),           \
+                  TIE(_2d), TIE(_8), N(Fs5,_8),                                 \
+                  TIE(_4d), R(_8), N(E5,_8), N(Ds5,_4), N(Cs5,_8)
+#define SF_CH_A   N(Cs5,_4d), N(Ds5,_4d), N(E5,_4), N(Ds5,_2d), R(_8), N(B4,_8)
+#define SF_CH_B   N(E5,_4d), N(Fs5,_4d), N(Gs5,_4), N(Fs5,_4d), N(Gs5,_16), N(Fs5,_16), N(E5,_4d), R(_8)
+#define SF_CHORUS SF_CH_A, SF_CH_B, SF_CH_A, SF_CH_B
+#define SF_HIGH   N(Cs5,_4d), N(A5,_4d), N(Gs5,_4),                             \
+                  N(Ds5,_2d), R(_8), N(E6,_8),                                  \
+                  N(E6,_8), N(B5,_4), N(B5,_4), N(Gs5,_4), N(Cs6,_8),           \
+                  TIE(_8), N(B5,_2), R(_8), R(_4)
+#define SF_RUN_A  N(Fs5,_8), N(Fs5,_8), N(E5,_8), N(Ds5,_8), N(E5,_8), N(Fs5,_8), N(E5,_8), N(Ds5,_8)
+#define SF_RUN_B  N(E5,_8), N(E5,_8), N(Ds5,_8), N(Cs5,_8), N(Ds5,_8), N(E5,_8), N(Ds5,_8), N(Cs5,_8)
+#define SF_SING   TIE(_4d), N(Fs5,_8), N(Gs5,_8), N(A5,_4)
+#define SF_WAIT   TIE(_4d), R(_8), N(Gs5,_8), N(A5,_4), N(B5,_8)
+#define SF_DOWN   TIE(_8), N(A5,_4), N(Gs5,_4), N(Fs5,_4), N(A5,_8)
+
+static const uint8_t k_selfless[] =
+{
+  SF_ARP, SF_ARP,                                                         /* 1-8 */
+  /* verse 1 */
+  R(_2), N(E5,_4), N(E5,_8), N(E5,_8),                                    /* 9 */
+  SF_RISE,                                                                /* 10-12 */
+  TIE(_8), R(_8), R(_4), N(E5,_4), N(E5,_8), N(Ds5,_8),                   /* 13 */
+  TIE(_8), N(Cs5,_4), N(Ds5,_4), N(E5,_4), N(E5,_8),                      /* 14 */
+  TIE(_16), N(Cs5,_16), N(B4,_2), R(_8), R(_4),                           /* 15 */
+  R(_1),                                                                  /* 16 */
+  SF_CHORUS, SF_HIGH,                                                     /* 17-28 */
+  /* bridge */
+  N(Gs5,_4d), N(Fs5,_4d), N(Gs5,_8), N(Ds5,_8),                           /* 29 */
+  TIE(_2), R(_2),                                                         /* 30 */
+  SF_RUN_A, SF_RUN_B, N(Fs5,_1),                                          /* 31-33 */
+  N(Ds5,_2d), R(_8), N(E5,_8),                                            /* 34 */
+  TIE(_8), N(Ds5,_8), N(Cs5,_2), R(_4),                                   /* 35 */
+  N(E5,_4), N(Cs5,_4), N(E5,_4), N(Cs5,_8), N(A5,_8),                     /* 36 */
+  TIE(_4d), N(A4,_8), N(B5,_4d), N(A5,_8),                                /* 37 */
+  N(Ds5,_1),                                                              /* 38 */
+  SF_RUN_A, SF_RUN_B, N(Fs5,_1), N(Ds5,_1), N(Cs5,_1), TIE(_1),           /* 39-44 */
+  SF_ARP, SF_ARP,                                                         /* 45-52 */
+  /* verse 2 */
+  N(Ds5,_4), R(_4), N(E5,_4), N(E5,_8), N(E5,_8),                         /* 53 */
+  SF_RISE,                                                                /* 54-56 */
+  TIE(_8), R(_8), R(_4), N(E5,_4), N(E5,_8), N(E5,_8),                    /* 57 */
+  SF_RISE,                                                                /* 58-60 */
+  TIE(_8), R(_8), R(_4), N(E5,_4), N(E5,_8), N(Ds5,_8),                   /* 61 */
+  TIE(_8), N(Ds5,_4), N(Ds5,_4), N(E5,_4), N(E5,_8),                      /* 62 */
+  N(Cs5,_8), N(B4,_2), R(_4), N(Gs4,_8),                                  /* 63 */
+  N(Fs4,_4d), N(E4,_4), R(_8), R(_4),                                     /* 64 */
+  SF_CHORUS, SF_HIGH,                                                     /* 65-76 */
+  SF_CH_A,                                                                /* 77-78 */
+  /* outro */
+  N(B5,_8), N(A5,_8), N(Gs5,_8), N(Fs5,_8), N(Gs5,_8), N(Fs5,_8), N(E5,_8), N(Ds5,_8), /* 79 */
+  N(E5,_8), N(E5,_8), N(Cs5,_2d),                                         /* 80 */
+  N(Cs5,_4), N(B4,_4), N(B4,_4), N(Gs4,_8), N(Cs5,_8),                    /* 81 */
+  TIE(_8), N(B4,_4), N(B4,_8), N(Gs4,_4d), N(Gs4,_8),                     /* 82 */
+  N(Cs5,_4), N(B4,_4), N(B4,_4), N(Gs4,_8), N(Gs4,_8),                    /* 83 */
+  TIE(_8), N(Gs4,_4), N(Cs5,_2), R(_8),                                   /* 84 */
+  N(Cs6,_4), N(B5,_4), N(B5,_4), N(Gs5,_8), N(Cs6,_8),                    /* 85 */
+  TIE(_8), N(B5,_4), N(B5,_8), N(Gs5,_4d), N(Gs4,_8),                     /* 86 */
+  N(Cs6,_4), N(B5,_4), N(B5,_4), N(Gs5,_8), N(A5,_8),                     /* 87 */
+  TIE(_8), N(Gs5,_4), N(Cs5,_4), N(Gs5,_16), N(A5,_16), N(Fs5,_4),        /* 88 */
+  TIE(_4d), R(_8), N(Gs5,_8), N(A5,_4), N(A5,_8),                         /* 89 */
+  SF_WAIT, SF_DOWN,                                                       /* 90-91 */
+  SF_SING, N(Fs5,_8), SF_SING, N(A5,_8),                                  /* 92-93 */
+  SF_WAIT, SF_DOWN,                                                       /* 94-95 */
+  TIE(_4d), R(_8), R(_2),                                                 /* 96 */
+  N(E5,_2), N(E5,_8), N(Ds5,_8), N(E5,_8), N(Ds5,_8),                     /* 97 */
+  TIE(_2d), R(_8), N(E6,_8),                                              /* 98 */
+  TIE(_2), N(E6,_8), N(Ds6,_8), N(E6,_8), N(Ds6,_8),                      /* 99 */
+  N(Cs6,_2), N(A4,_8), R(_8), R(_4),                                      /* 100 */
+  N(Cs5,_4d), N(Cs5,_4d), N(Cs5,_4),                                      /* 101 */
+  N(B4,_4d), N(B4,_4d), N(B4,_4), N(B4,_4d), N(B4,_4d), N(B4,_4),         /* 102-103 */
+  N(Cs5,_1), TIE(_1),                                                     /* 104-105 */
+};
+#undef SF_ARP
+#undef SF_RISE
+#undef SF_CH_A
+#undef SF_CH_B
+#undef SF_CHORUS
+#undef SF_HIGH
+#undef SF_RUN_A
+#undef SF_RUN_B
+#undef SF_SING
+#undef SF_WAIT
+#undef SF_DOWN
+
+/* ===================================================== 6. Ode to the Mets
+ * The Strokes, 2020. From the piano arrangement Nika sent (Bryson
+ * Jeppesen, E major, quarter = 92, 125 bars): the intro arpeggio, the
+ * left-hand riff an octave up, then the top line. The 12/8 bars' quarter
+ * triplets are played as dotted eighth, dotted eighth, eighth. Played in
+ * G (E + 27) so the low A3 stays over 1 kHz. */
+#undef LO
+#undef SHIFT
+#define LO    A3
+#define SHIFT 27
+
+#define OM_ARP    N(E4,_8), N(A4,_8), N(E4,_8), N(A4,_8), N(E4,_8), N(A4,_8), N(E4,_8), N(A4,_8),     \
+                  N(Ds4,_8), N(A4,_8), N(Ds4,_8), N(A4,_8), N(Ds4,_8), N(A4,_8), N(Ds4,_8), N(A4,_8), \
+                  N(Ds4,_8), N(Gs4,_8), N(Ds4,_8), N(Gs4,_8), N(Ds4,_8), N(Gs4,_8), N(Ds4,_8), N(Gs4,_8)
+#define OM_ARP_C  N(Cs4,_8), N(Gs4,_8), N(Cs4,_8), N(Gs4,_8)
+#define OM_PICK   N(E4,_8), N(Fs4,_8), N(Gs4,_8), N(A4,_8)
+/* the riff, each bar a held note tied over from the last eighth */
+#define OM_R1     TIE(_2), N(A4,_8), N(Gs4,_8), N(Fs4,_8), N(Ds4,_8)
+#define OM_R2     TIE(_2), N(Ds4,_8), N(E4,_8), N(Fs4,_8), N(Gs4,_8)
+#define OM_R3     TIE(_2), N(Gs4,_8), N(Fs4,_8), N(E4,_8), N(Cs4,_8)
+#define OM_R4     TIE(_2), OM_PICK
+#define OM_RIFF   OM_R1, OM_R2, OM_R3, OM_R4
+#define OM_DS     TIE(_2), N(Ds4,_8), N(Ds4,_8), N(Ds4,_8), N(Ds4,_8)
+#define OM_SAY    TIE(_8), N(Ds4,_4d), N(Ds4,_8), N(Fs4,_8), N(Ds4,_8), N(E4,_8)
+#define OM_DOWN   TIE(_8), N(Ds4,_16), N(Cs4,_4), TIE(_16)
+#define OM_UP     TIE(_16), N(Ds4,_16), N(Cs4,_4d), OM_PICK
+#define OM_G27    TIE(_8), N(Gs4,_4d), N(Gs4,_8), N(Fs4,_8), N(E4,_8), N(Cs4,_8)
+#define OM_LOUD   TIE(_4), N(E5,_8), N(Cs5,_8), N(E5,_8), N(Cs5,_8), N(E5,_4)
+#define OM_HOLD   N(Fs4,_2d), N(Gs4,_8), N(Ds4,_8),                             \
+                  TIE(_2d), N(Ds4,_8), N(Fs4,_8), TIE(_2d), N(Ds4,_8), N(E4,_8), \
+                  TIE(_2d), N(Ds4,_8), N(Fs4,_8), TIE(_2d), N(Gs4,_8), N(Ds4,_8), \
+                  TIE(_2d), N(Ds4,_8), N(Fs4,_8), TIE(_2d), N(Ds4,_8), N(E4,_8)
+#define OM_WALK   N(Cs4,_4), N(Ds4,_8), N(E4,_4), N(Ds4,_4), N(Cs4,_8)
+#define OM_WALK5  N(Cs5,_4), N(Ds5,_8), N(E5,_4), N(Ds5,_4), N(Cs5,_8)
+#define OM_TRIP   N(Gs4,_8d), N(Fs4,_8d), N(Gs4,_8), N(A4,_8d), N(Gs4,_8d), N(Fs4,_8), N(E4,_2), \
+                  N(Ds4,_2), N(Cs4,_2), N(Ds4,_2)
+#define OM_TRIP5  N(Gs5,_8d), N(Fs5,_8d), N(Gs5,_8), N(A5,_8d), N(Gs5,_8d), N(Fs5,_8), N(E5,_2), \
+                  N(Ds5,_2), N(Cs5,_2), N(Ds5,_2)
+
+static const uint8_t k_ode_to_the_mets[] =
+{
+  OM_ARP, OM_ARP_C, OM_ARP_C,                                             /* 1-4 */
+  OM_ARP, OM_ARP_C, OM_PICK,                                              /* 5-8 */
+  OM_RIFF,                                                                /* 9-12 */
+  OM_R1, OM_R2, OM_R3,                                                    /* 13-15 */
+  TIE(_2), N(Cs4,_8), N(Cs4,_8), N(Cs4,_8), N(Cs4,_8),                    /* 16 */
+  /* verse */
+  TIE(_2), N(Cs4,_8), N(Cs4,_8), N(Cs4,_8), N(Ds4,_8),                    /* 17 */
+  OM_DS, OM_SAY,                                                          /* 18-19 */
+  OM_DOWN, N(E4,_8), N(E4,_8), N(E4,_8), N(E4,_8),                        /* 20 */
+  TIE(_2), N(E4,_8), N(E4,_8), N(E4,_8), N(Ds4,_8),                       /* 21 */
+  OM_DS, OM_SAY,                                                          /* 22-23 */
+  OM_DOWN, OM_PICK,                                                       /* 24 */
+  OM_R1, OM_R2, OM_G27,                                                   /* 25-27 */
+  TIE(_2), N(Cs4,_8), N(Ds4,_8), N(E4,_8), N(A3,_8),                      /* 28 */
+  TIE(_8), N(A3,_4d), N(A3,_8), N(B3,_8), N(E4,_8), N(Ds4,_8),            /* 29 */
+  OM_DS, OM_SAY, OM_UP,                                                   /* 30-32 */
+  OM_R1, OM_R2, OM_R3, OM_R4,                                             /* 33-36 */
+  TIE(_1),                                                                /* 37 Drums please, Fab */
+  R(_2), R(_8), N(Gs4,_8), N(Fs4,_16), N(Gs4,_16), N(Gs4,_8),             /* 38 */
+  TIE(_16), N(Fs4,_16), N(Gs4,_4d), N(Gs4,_4), N(Fs4,_16), N(E4,_16), N(Ds4,_8), /* 39 */
+  N(E4,_16), N(Ds4,_16), N(Cs4,_4d), N(Cs4,_8), N(Ds4,_8), N(E4,_8), N(A3,_8), /* 40 */
+  TIE(_2), N(A3,_8), N(B3,_8), N(E4,_8), N(Ds4,_8),                       /* 41 */
+  TIE(_4d), N(Ds4,_16), N(Cs4,_16), N(Ds4,_8), N(Ds4,_8), N(Ds4,_8), N(Ds4,_8), /* 42 */
+  OM_SAY, OM_UP,                                                          /* 43-44 */
+  OM_R1, OM_R2, OM_R3,                                                    /* 45-47 */
+  /* chorus */
+  OM_LOUD,                                                                /* 48 */
+  N(E5,_4), N(E5,_4), N(E5,_8), N(E5,_4), N(Ds5,_8),                      /* 49 */
+  TIE(_4), N(Fs5,_4), N(Fs5,_4), N(Fs5,_4),                               /* 50 */
+  N(Fs5,_4), N(Gs5,_4), N(Gs5,_4), N(Gs5,_4),                             /* 51 */
+  N(Gs5,_4d), N(Gs5,_8), N(Gs5,_8), N(Gs5,_8), N(Gs5,_8), N(Gs5,_8),      /* 52 */
+  TIE(_4d), N(Fs5,_8), N(Gs5,_16), N(Fs5,_8d), N(Gs5,_8), N(Gs5,_8),      /* 53 */
+  TIE(_4d), N(Ds5,_8), N(Gs5,_8), N(Gs5,_16), N(Fs5,_16), N(Gs5,_16), N(Fs5,_16), N(Gs5,_8), /* 54 */
+  TIE(_2), N(Gs5,_8), N(Fs5,_16), N(E5,_16), N(Ds5,_8), N(E5,_16), N(Ds5,_16), /* 55 */
+  N(Cs5,_1),                                                              /* 56 */
+  OM_HOLD,                                                                /* 57-63 */
+  TIE(_2), OM_PICK,                                                       /* 64 */
+  OM_R1, OM_R2, OM_R3, OM_R4,                                             /* 65-68 */
+  OM_R1, OM_R2, OM_R3,                                                    /* 69-71 */
+  /* verse 2 */
+  TIE(_2), N(Cs4,_8), N(Cs4,_8), N(Cs4,_8), N(Cs4,_8),                    /* 72 */
+  TIE(_2), N(Cs4,_8), N(Cs4,_8), N(Cs4,_8), N(Ds4,_8),                    /* 73 */
+  TIE(_2), N(Gs4,_8), N(Fs4,_8), N(Gs4,_8), N(Gs4,_16), N(Fs4,_16),       /* 74 */
+  N(Gs4,_2), N(Gs4,_8), N(Fs4,_16), N(E4,_16), N(Ds4,_8), N(E4,_16), N(Ds4,_16), /* 75 */
+  N(Cs4,_2), N(B4,_8), N(B4,_8), N(B4,_8), N(Cs5,_8),                     /* 76 */
+  TIE(_2), N(Cs5,_8), N(Cs5,_8), N(Cs5,_8), N(Ds5,_8),                    /* 77 */
+  TIE(_2), N(Ds5,_8), N(Ds5,_8), N(Ds5,_8), N(Ds5,_8),                    /* 78 */
+  TIE(_8), N(Ds5,_4d), N(Ds5,_8), N(Fs5,_8), N(Ds5,_8), N(E5,_8),         /* 79 */
+  TIE(_16), N(Ds5,_16), N(Cs5,_4d), OM_PICK,                              /* 80 */
+  OM_R1, OM_R2, OM_G27,                                                   /* 81-83 */
+  /* chorus 2 */
+  OM_LOUD,                                                                /* 84 */
+  N(E5,_4), N(E5,_8), N(E5,_8), N(E5,_8), N(E5,_8), N(Ds5,_8), N(Ds5,_8), /* 85 */
+  TIE(_4), N(Fs5,_8), N(Ds5,_8), N(Fs5,_4), N(Fs5,_8), N(Ds5,_8),         /* 86 */
+  N(Fs5,_4), N(Gs5,_4), N(Gs5,_4), N(Gs5,_4),                             /* 87 */
+  N(Gs5,_1),                                                              /* 88 */
+  OM_HOLD,                                                                /* 89-95 */
+  TIE(_1),                                                                /* 96 */
+  /* outro */
+  N(E4,_2), N(Ds4,_2), OM_WALK, N(E4,_2), N(Ds4,_2), OM_WALK,             /* 97-100 */
+  N(Gs4,_2), N(Fs4,_2),                                                   /* 101 */
+  OM_TRIP,                                                                /* 102-103 (12/8) */
+  N(E5,_2), N(Ds5,_2), OM_WALK5, N(E5,_2), N(Ds5,_2),                     /* 104-106 */
+  N(Cs5,_4), N(Ds5,_8), N(E5,_4), N(Ds5,_8), N(Cs5,_8), N(Cs5,_8),        /* 107 */
+  N(Gs5,_2), N(Fs5,_2),                                                   /* 108 */
+  N(Fs5,_8d), N(Gs5,_8d), N(A5,_8), TIE(_8d), N(Gs5,_8d), N(Fs5,_8), N(E5,_2), /* 109 (12/8) */
+  N(Ds5,_2), N(Cs5,_2), N(Ds5,_2),                                        /* 110 (12/8) */
+  N(E5,_2), N(Ds5,_2), OM_WALK5, N(E5,_2), N(Ds5,_2), OM_WALK5,           /* 111-114 */
+  N(Gs5,_2), N(Fs5,_2),                                                   /* 115 */
+  OM_TRIP5,                                                               /* 116-117 (12/8) */
+  N(E5,_2), N(Ds4,_2), OM_WALK, N(E4,_2), N(Ds4,_2), OM_WALK,             /* 118-121 */
+  N(Gs4,_2), N(Fs4,_2),                                                   /* 122 */
+  OM_TRIP,                                                                /* 123-124 (12/8) */
+  N(E4,_1), TIE(_2),                                                      /* 125 (12/8) */
+};
+#undef OM_ARP
+#undef OM_ARP_C
+#undef OM_PICK
+#undef OM_R1
+#undef OM_R2
+#undef OM_R3
+#undef OM_R4
+#undef OM_RIFF
+#undef OM_DS
+#undef OM_SAY
+#undef OM_DOWN
+#undef OM_UP
+#undef OM_G27
+#undef OM_LOUD
+#undef OM_HOLD
+#undef OM_WALK
+#undef OM_WALK5
+#undef OM_TRIP
+#undef OM_TRIP5
+
 /* ===================================================== catalogue */
 #undef LO
 #undef SHIFT
@@ -467,6 +797,9 @@ static const SongDef k_songs[SONG_COUNT] =
   [SONG_SANTA_CLAUS]        = SONG_AT("Santa Claus",         k_santa_claus,        B3,  36, 110U, 4U),
   [SONG_BEST_OF_BOTH]       = SONG_AT("Best of Both Worlds", k_best_of_both,       A3,  36, 121U, 4U),
   [SONG_NO_SURPRISES]       = SONG_AT("No Surprises",        k_no_surprises,       G4,  23, 197U, 4U),
+  [SONG_21_GUNS]            = SONG_AT("21 Guns",             k_21_guns,            D4,  24, 179U, 4U),
+  [SONG_SELFLESS]           = SONG_AT("Selfless",            k_selfless,           E4,  21, 123U, 4U),
+  [SONG_ODE_TO_THE_METS]    = SONG_AT("Ode to the Mets",     k_ode_to_the_mets,    A3,  27, 163U, 4U),
   [SONG_FANFARE]            = SONG_AT("Golden Fanfare",      k_fanfare,            G4,  17, 95U,  4U),
 };
 
@@ -475,7 +808,8 @@ static const char *const k_titles[SONG_COUNT] =
 {
   "Lonely Day", "Happy Birthday", "Jingle Bells", "We Wish You", "Last Christmas",
   "Carol of the Bells", "All I Want", "Feliz Navidad", "Deck the Halls", "Let It Snow",
-  "Santa Claus", "Best of Both Worlds", "No Surprises", "Golden Fanfare",
+  "Santa Claus", "Best of Both Worlds", "No Surprises", "21 Guns", "Selfless",
+  "Ode to the Mets", "Golden Fanfare",
 };
 
 /* New Year rotation, in the priority order. */
@@ -489,12 +823,17 @@ static const uint8_t k_xmas[] =
 /* Listening build (make app SONGS=all): every song in the Music menu. */
 static const uint8_t k_menu[] =
 {
-  SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_BEST_OF_BOTH, SONG_HAPPY_BIRTHDAY,
+  SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_21_GUNS, SONG_BEST_OF_BOTH, SONG_SELFLESS,
+  SONG_ODE_TO_THE_METS, SONG_HAPPY_BIRTHDAY,
   SONG_JINGLE_BELLS, SONG_WE_WISH_YOU, SONG_LAST_CHRISTMAS, SONG_CAROL_OF_THE_BELLS,
   SONG_DECK_THE_HALLS, SONG_SANTA_CLAUS,
 };
 #else
-static const uint8_t k_menu[] = { SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_BEST_OF_BOTH };
+static const uint8_t k_menu[] =
+{
+  SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_21_GUNS, SONG_BEST_OF_BOTH, SONG_SELFLESS,
+  SONG_ODE_TO_THE_METS,
+};
 #endif
 
 const SongDef *song_def(SongId id)

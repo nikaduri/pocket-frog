@@ -236,10 +236,20 @@ TEST(music_click)
 /* ------------------------------------------------------------ catalogue */
 TEST(music_catalogue_menu)
 {
-  CHECK_EQ_INT(3, song_menu_count());
+  CHECK_EQ_INT(6, song_menu_count());
   CHECK_EQ_INT(SONG_LONELY_DAY, song_menu_at(0));
   CHECK_EQ_INT(SONG_NO_SURPRISES, song_menu_at(1));
-  CHECK_EQ_INT(SONG_BEST_OF_BOTH, song_menu_at(2));
+  CHECK_EQ_INT(SONG_21_GUNS, song_menu_at(2));
+  CHECK_EQ_INT(SONG_BEST_OF_BOTH, song_menu_at(3));
+  CHECK_EQ_INT(SONG_SELFLESS, song_menu_at(4));
+  CHECK_EQ_INT(SONG_ODE_TO_THE_METS, song_menu_at(5));
+  CHECK_EQ_STR("21 Guns", song_title(SONG_21_GUNS));
+  CHECK_EQ_STR("Selfless", song_title(SONG_SELFLESS));
+  CHECK_EQ_STR("Ode to the Mets", song_title(SONG_ODE_TO_THE_METS));
+  /* whole bars only: 103 bars of 4/4; 105 bars; 116 bars of 4/4 and 9 of 12/8 */
+  CHECK_EQ_INT(103 * 16 * 179, song_length_ms(SONG_21_GUNS));
+  CHECK_EQ_INT(105 * 16 * 123, song_length_ms(SONG_SELFLESS));
+  CHECK_EQ_INT((116 * 16 + 9 * 24) * 163, song_length_ms(SONG_ODE_TO_THE_METS));
   CHECK_EQ_STR("No Surprises", song_title(SONG_NO_SURPRISES));
   /* 67 bars of 4/4 plus the two fermatas (an eighth longer each) */
   CHECK_EQ_INT((67 * 16 + 2 + 2) * 197, song_length_ms(SONG_NO_SURPRISES));
@@ -276,13 +286,13 @@ TEST(music_catalogue_songs_are_sane)
     }
     uint32_t ms = len16 * d->sixteenth_ms;
     CHECK_EQ_INT(ms, song_length_ms((SongId)i));
-    /* every song between 15 s and 4 minutes (No Surprises, whole, is 3.5);
-     * the golden fanfare 4..8 s */
+    /* every song between 15 s and 6 minutes (Ode to the Mets, whole, is
+     * 5.6); the golden fanfare 4..8 s */
     if (i == (int)SONG_FANFARE) { CHECK(ms >= 4000U && ms <= 8000U); }
     else
     {
-      if ((ms < 15000U) || (ms > 240000U)) { printf("  %s: %u ms\n", d->title, (unsigned)ms); }
-      CHECK(ms >= 15000U && ms <= 240000U);
+      if ((ms < 15000U) || (ms > 360000U)) { printf("  %s: %u ms\n", d->title, (unsigned)ms); }
+      CHECK(ms >= 15000U && ms <= 360000U);
     }
     /* the buzzer is resonant at 4 kHz: stay in 1..4.5 kHz */
     if ((lo < 1000U) || (hi > 4500U)) { printf("  %s: %u..%u Hz\n", d->title, lo, hi); }
