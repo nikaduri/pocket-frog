@@ -209,6 +209,34 @@ TEST(ui_home_wears_the_hat_on_event_days)
   CHECK(r->frog.outfit & FROG_HAT);
 }
 
+/* Dec 25 .. Jan 16, both included: a tree left of the frog (x 3..25). */
+TEST(ui_home_christmas_tree_season)
+{
+  static const struct { uint8_t m, d; bool tree; } k[] = {
+    { 12, 24, false }, { 12, 25, true }, { 12, 31, true }, { 1, 1, true },
+    { 1, 16, true }, { 1, 17, false }, { 11, 30, false }, { 6, 15, false },
+  };
+  for (unsigned i = 0; i < sizeof(k) / sizeof(k[0]); i++)
+  {
+    UiEnv e;
+    env_normal(&e);
+    e.now.month = k[i].m;
+    e.now.day = k[i].d;
+    Rig *r = rig_start(UI_START_HOME, &e);
+    step(r, 1000U);
+    (void)render(r, (i == 1U) ? "home_xmas" : NULL);
+    CHECK_EQ_INT(k[i].tree, lit(3, 30, 23, 34) > 200);
+  }
+  UiEnv e;   /* an untrusted clock never shows it */
+  env_normal(&e);
+  e.now.day = 25U;
+  e.clock_trusted = false;
+  Rig *r = rig_start(UI_START_HOME, &e);
+  step(r, 1000U);
+  (void)render(r, NULL);
+  CHECK(lit(3, 30, 23, 34) < 200);
+}
+
 /* ------------------------------------------------------------ menu */
 
 TEST(ui_menu_cycles_and_wraps)

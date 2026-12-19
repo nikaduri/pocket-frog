@@ -20,6 +20,10 @@
 #define CFG_MAKER_NAME          "Nika"
 #define CFG_NEWYEAR_MONTH       1U
 #define CFG_NEWYEAR_DAY         1U
+/* A Christmas tree stands beside the frog on the home screen every year
+ * from Dec 25 to Jan 16, both days included (trusted clock only). */
+#define CFG_XMAS_FROM_DAY       25U     /* December */
+#define CFG_XMAS_TO_DAY         16U     /* January */
 
 /* The RTC keeps Georgian local time (UTC+4, no daylight saving since 2005).
  * Any RTC year below this, or an age below CFG_MIN_AGE, means the clock is
