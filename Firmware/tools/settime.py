@@ -149,6 +149,8 @@ def main():
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--demo", choices=["birthday", "newyear"],
                     help="watch a show: set the clock to 8 s before its midnight (run plain settime afterwards)")
+    ap.add_argument("--at", metavar="'YYYY-MM-DD HH:MM:SS'",
+                    help="set this Georgian time instead (testing dates; run plain settime afterwards)")
     ap.add_argument("--year", type=int, help="with --demo: the year the show happens in (New Year: the new year)")
     a = ap.parse_args()
 
@@ -177,6 +179,9 @@ def main():
             demo = dt.datetime(year, BIRTHDAY_MONTH, BIRTHDAY_DAY) - dt.timedelta(seconds=8)
         else:
             demo = dt.datetime(year, 12, 31, 23, 59, 52)
+    elif a.at:
+        demo = dt.datetime.strptime(a.at, "%Y-%m-%d %H:%M:%S")
+        mailbox_words(demo)                        # range check before touching the board
     if demo is not None and not a.no_reset:
         # A reset on an event day replays that day's show, which would then
         # hide the next midnight: only reset if the frog is asleep.
@@ -199,7 +204,8 @@ def main():
         if read_word(cli, addr) != 0:
             run_cli(cli, "-w32", f"0x{addr:08X}", "0x00000000")
             sys.exit("the firmware did not take the request (asleep?). Press BTN1 and run again.")
-        print(f"clock set to {demo:%Y-%m-%d %H:%M:%S}: the {a.demo} show starts in about 8 s.")
+        print(f"clock set to {demo:%Y-%m-%d %H:%M:%S}" +
+              (f": the {a.demo} show starts in about 8 s." if a.demo else "."))
         print("Afterwards put the real time back with: make settime")
         return
 
