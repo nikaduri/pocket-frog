@@ -1105,21 +1105,14 @@ static void draw_low_notice(const Ui *u, Canvas *c, uint32_t now)
   (void)gfx_text_center(c, 64, 52, &FONT_SMALL, "please charge", W);
 }
 
-/* The gift lock: time left to the birthday, big, across the blue part. */
+/* The gift lock: "Not yet!", "See you at midnight"; a press shakes it. */
 static void draw_locked(const UiState *s, const UiEnv *env, Canvas *c, uint32_t now)
 {
-  char txt[9];
-  uint32_t left = 86400U - ((uint32_t)env->now.hour * 3600U + (uint32_t)env->now.minute * 60U + env->now.second);
-  int16_t dx = 0;
-  if (!s->sleep_fade && ((uint32_t)(now - s->phase_ms) < CFG_UI_LOCK_SHAKE_MS)) { dx = ((now / 60U) & 1U) ? 3 : -3; }
-  (void)fmt_2(txt, left / 3600U);
-  txt[2] = ':';
-  (void)fmt_2(&txt[3], (left / 60U) % 60U);
-  txt[5] = ':';
-  (void)fmt_2(&txt[6], left % 60U);
+  int16_t x = 64;
+  if (!s->sleep_fade && ((uint32_t)(now - s->phase_ms) < CFG_UI_LOCK_SHAKE_MS)) { x = ((now / 60U) & 1U) ? 67 : 61; }
   draw_status(c, env, "Not yet!", now);
-  (void)gfx_text_center(c, (int16_t)(64 + dx), 21, &FONT_DIGITS, txt, W);
-  (void)gfx_text_center(c, 64, 53, &FONT_SMALL, "see you at midnight", W);
+  (void)gfx_text_center(c, x, 26, &FONT_MEDIUM, "See you", W);
+  (void)gfx_text_center(c, x, 42, &FONT_MEDIUM, "at midnight", W);
 }
 
 static void draw_empty_icon(Canvas *c)

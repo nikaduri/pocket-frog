@@ -60,7 +60,7 @@ typedef enum
   UI_SCR_SOUND,          /* volume and interaction sounds */
   UI_SCR_ABOUT,          /* whose frog it is, firmware, device */
   UI_SCR_GAME,           /* Frog Run */
-  UI_SCR_LOCKED,         /* the gift lock: "Not yet!" and a countdown */
+  UI_SCR_LOCKED,         /* the gift lock: "Not yet! See you at midnight" */
   UI_SCR_COUNT,
 } UiScreen;
 

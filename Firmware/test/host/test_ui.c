@@ -250,12 +250,12 @@ static Rig *locked_rig(UiStart start)
   return r;
 }
 
-TEST(ui_lock_shows_countdown_and_ignores_buttons)
+TEST(ui_lock_shows_not_yet_and_ignores_buttons)
 {
   Rig *r = locked_rig(UI_START_HOME);
   CHECK_EQ_INT(UI_SCR_LOCKED, ui_screen(&r->ui));
   (void)render(r, "locked");
-  CHECK(lit(0, 21, 128, 24) > 300);                 /* the big countdown */
+  CHECK(lit(0, 24, 128, 32) > 100);                 /* "See you at midnight" */
   CHECK_EQ_INT(0, straddles());
   press(r, BTN_NEXT);
   press(r, BTN_OK);

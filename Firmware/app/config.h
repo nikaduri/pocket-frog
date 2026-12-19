@@ -25,8 +25,8 @@
 #define CFG_XMAS_FROM_DAY       25U     /* December */
 #define CFG_XMAS_TO_DAY         16U     /* January */
 /* The gift: from this hour on the day before the first birthday with the
- * frog until that birthday starts (00:00), only a "Not yet!" countdown
- * screen shows and nothing else works. Once only, in CFG_LOCK_YEAR. */
+ * frog until that birthday starts (00:00), only a "Not yet! See you at
+ * midnight" screen shows and nothing else works. Once only, in CFG_LOCK_YEAR. */
 #define CFG_LOCK_YEAR           2026U
 #define CFG_LOCK_HOUR           13U     /* Dec 19, 13:00 */
 
@@ -130,7 +130,7 @@
 /* ------------------------------------------------------------ ui timing */
 #define CFG_UI_SLIDE_MS         150U    /* menu card slide, list highlight */
 #define CFG_UI_TRANSITION_MS    150U    /* fade between screens */
-#define CFG_UI_LOCK_SHAKE_MS    360U    /* gift lock: a press shakes the countdown */
+#define CFG_UI_LOCK_SHAKE_MS    360U    /* gift lock: a press shakes the text */
 #define CFG_UI_WAKE_FADE_MS     300U    /* panel fades in at wake-up */
 #define CFG_UI_SLEEP_FADE_MS    500U    /* fade to black before Shutdown */
 #define CFG_UI_GOODNIGHT_MS     2000U   /* yawn and "z z Z" before the fade */
