@@ -31,7 +31,9 @@ typedef struct
   uint16_t       count;          /* bytes in notes[] */
   uint16_t       sixteenth_ms;   /* tempo */
   uint8_t        base_midi;      /* sounding MIDI note of pitch code 1 */
-  uint8_t        beat_16ths;     /* 4 for x/4 time, 6 for 6/8 */
+  uint8_t        beat_16ths;     /* 4 for x/4 time, 6 for 6/8; 8 for a
+                                    * song counted in 32nds (the unit is then
+                                    * a 32nd and sixteenth_ms its length) */
 } SongDef;
 
 /* NULL for an id that has no data (dropped for flash). */

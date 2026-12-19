@@ -433,6 +433,119 @@ static const uint8_t k_no_surprises[] =
 #undef NS_CRUN
 #undef NS_SILENT
 
+/* ===================================================== 3b. I Wanna Be Yours
+ * Arctic Monkeys, 2013. Vocal line from the piano/vocal score Nika sent
+ * (MuseScore, E-flat major / C minor, 4/4, 46 bars). The two-bar intro (played
+ * twice) is the piano's Cm | Fm Gm as an arpeggio; the end is the last chord
+ * (E-flat) going up. The score has 32nd notes, so this song counts in 32nds:
+ * the IW_ lengths below are the score's note values. Quarter = 67 (the
+ * record; the score says 60). Three octaves up. */
+#undef LO
+#undef SHIFT
+#define LO    F3
+#define SHIFT 36
+
+#define IW_32  _16
+#define IW_16  _8
+#define IW_16D _8d
+#define IW_8   _4
+#define IW_8D  _4d
+#define IW_4   _2
+#define IW_4D  _2d
+#define IW_2   _1
+
+#define IW_ARP     N(C4,IW_8), N(Ds4,IW_8), N(G4,IW_8), N(C5,IW_8), N(G4,IW_8), N(Ds4,IW_8), N(C4,IW_8), N(G3,IW_8), \
+                   N(F3,IW_8), N(Gs3,IW_8), N(C4,IW_8), N(F4,IW_8), N(G3,IW_8), N(As3,IW_8), N(D4,IW_8), N(G4,IW_8)
+/* "I wanna be your vacuum cleaner" (3) */
+#define IW_VACUUM  R(IW_16), N(C4,IW_16), N(G4,IW_16), N(F4,IW_16), N(F4,IW_16),                             \
+                   N(F4,IW_8), N(F4,IW_8), N(F4,IW_8), N(F4,IW_8), N(Ds4,IW_8), R(IW_16)
+/* "breathing in your dust" (4) */
+#define IW_DUST    R(IW_8), N(G4,IW_8), N(F4,IW_16), N(F4,IW_16), N(F4,IW_16), N(Ds4,IW_4), TIE(IW_16)
+/* "Secrets I have held in my heart" (11) */
+#define IW_SECRETS N(C4,IW_8), N(As4,IW_8), N(F4,IW_8), N(F4,IW_8), N(F4,IW_16), N(G4,IW_16), N(F4,IW_8)
+/* "... I wanna be yours" (10) */
+#define IW_YOURS   N(F4,IW_16), N(G4,IW_16), N(F4,IW_8), N(Ds4,IW_8), N(C4,IW_8)
+/* "wanna be yours" pickup into the next bar (14) */
+#define IW_WANNA   N(Ds4,IW_16), N(F4,IW_16), N(G4,IW_8), N(Ds4,IW_16), N(F4,IW_8), N(G4,IW_32), N(Gs4,IW_32)
+#define IW_BE      N(G4,IW_16), N(F4,IW_16), N(Ds4,IW_4), R(IW_8)
+/* (20, 22) */
+#define IW_DOWN    R(IW_16), N(C4,IW_16), N(Ds4,IW_8), N(D4,IW_16), N(D4,IW_16), N(D4,IW_16), N(C4,IW_8D),       \
+                   R(IW_8), R(IW_8), N(C4,IW_8)
+
+static const uint8_t k_i_wanna_be_yours[] =
+{
+  IW_ARP, IW_ARP,                                                         /* 1-2, twice */
+  /* verse 1 */
+  IW_VACUUM, IW_DUST, R(IW_4),                                            /* 3-4 */
+  IW_VACUUM, IW_DUST, R(IW_4),                                            /* 5-6 */
+  R(IW_8), N(Ds4,IW_16), N(Ds4,IW_16), N(Ds4,IW_16), N(F4,IW_16), N(G4,IW_16), N(Gs4,IW_16),
+  N(G4,IW_16), N(F4,IW_16), N(Ds4,IW_8), R(IW_4),                         /* 7 */
+  R(IW_8), N(Ds4,IW_16), N(Ds4,IW_16), N(Ds4,IW_16), N(F4,IW_16), N(G4,IW_16), N(Gs4,IW_16),
+  N(G4,IW_4D), R(IW_8),                                                   /* 8 */
+  R(IW_16), N(D4,IW_16), N(G4,IW_8), N(F4,IW_8), N(F4,IW_16), N(Ds4,IW_8), N(C4,IW_8D),
+  R(IW_16), N(As3,IW_16), N(C4,IW_8),                                     /* 9 */
+  IW_YOURS, R(IW_4), R(IW_4),                                             /* 10 */
+  /* chorus 1 */
+  IW_SECRETS, N(Ds4,IW_4),                                                /* 11 */
+  IW_SECRETS, N(Ds4,IW_4),                                                /* 12 */
+  IW_SECRETS, N(Ds4,IW_8), N(C4,IW_8),                                    /* 13 */
+  IW_YOURS, IW_WANNA,                                                     /* 14 */
+  IW_BE, IW_WANNA,                                                        /* 15 */
+  IW_BE, IW_WANNA,                                                        /* 16 */
+  IW_BE, IW_WANNA,                                                        /* 17 */
+  N(G4,IW_2), R(IW_4), R(IW_4),                                           /* 18 */
+  /* verse 2 */
+  R(IW_16), N(G4,IW_16), N(F4,IW_16), N(F4,IW_16), N(F4,IW_16),
+  N(F4,IW_8), N(F4,IW_8), N(F4,IW_8), N(F4,IW_8), N(Ds4,IW_8), R(IW_16),  /* 19 */
+  IW_DOWN,                                                                /* 20 */
+  N(G4,IW_8), N(F4,IW_16), N(Ds4,IW_16), N(F4,IW_16), N(F4,IW_16), N(F4,IW_16),
+  N(F4,IW_8), N(F4,IW_8D), R(IW_4),                                       /* 21 */
+  IW_DOWN,                                                                /* 22 */
+  IW_VACUUM,                                                              /* 23 */
+  R(IW_8), N(G4,IW_16), N(G4,IW_16), N(G4,IW_16), N(G4,IW_16), N(As4,IW_16), N(G4,IW_16),
+  N(G4,IW_8), N(F4,IW_8), R(IW_4),                                        /* 24 */
+  N(F4,IW_8), N(G4,IW_8), N(F4,IW_16), N(F4,IW_16), N(F4,IW_16), N(F4,IW_16), N(F4,IW_16),
+  N(F4,IW_16), N(F4,IW_16), N(Ds4,IW_8), N(C4,IW_16), N(C4,IW_8),         /* 25 */
+  N(F4,IW_16), N(G4,IW_16), N(F4,IW_8), N(Ds4,IW_16), N(F4,IW_8D), R(IW_4), R(IW_4), /* 26 */
+  /* chorus 2 */
+  IW_SECRETS, N(Ds4,IW_4),                                                /* 27 */
+  IW_SECRETS, N(Ds4,IW_4),                                                /* 28 */
+  IW_SECRETS, N(Ds4,IW_8), N(C4,IW_8),                                    /* 29 */
+  IW_YOURS, IW_WANNA,                                                     /* 30 */
+  IW_YOURS, IW_WANNA,                                                     /* 31 */
+  IW_YOURS, IW_WANNA,                                                     /* 32 */
+  IW_YOURS, IW_WANNA,                                                     /* 33 */
+  IW_YOURS, N(As4,IW_16), N(G4,IW_16), N(G4,IW_8), N(F4,IW_16), N(Ds4,IW_8), N(F4,IW_32), N(G4,IW_32), /* 34 */
+  IW_BE, N(As4,IW_16), N(G4,IW_16), N(G4,IW_8), N(F4,IW_16), N(Ds4,IW_8), N(F4,IW_32), N(G4,IW_32),    /* 35 */
+  IW_BE, IW_WANNA,                                                        /* 36 */
+  IW_YOURS, IW_WANNA,                                                     /* 37 */
+  IW_YOURS, IW_WANNA,                                                     /* 38 */
+  /* last verse */
+  IW_VACUUM, IW_DUST, R(IW_4),                                            /* 39-40 */
+  IW_VACUUM, IW_DUST, R(IW_16), N(As3,IW_16), N(C4,IW_8),                 /* 41-42 */
+  IW_YOURS, R(IW_4), R(IW_16), N(As3,IW_16), N(C4,IW_8),                  /* 43 */
+  N(F4,IW_16), N(G4,IW_16), N(F4,IW_8), R(IW_16), N(Ds4,IW_16), N(F4,IW_8),
+  R(IW_4), R(IW_16), N(As3,IW_16), N(C4,IW_8),                            /* 44 */
+  IW_YOURS, R(IW_4), R(IW_4),                                             /* 45 */
+  N(Ds4,IW_8), N(G4,IW_8), N(As4,IW_4), TIE(IW_2),                        /* 46 (fermata) */
+};
+#undef IW_32
+#undef IW_16
+#undef IW_16D
+#undef IW_8
+#undef IW_8D
+#undef IW_4
+#undef IW_4D
+#undef IW_2
+#undef IW_ARP
+#undef IW_VACUUM
+#undef IW_DUST
+#undef IW_SECRETS
+#undef IW_YOURS
+#undef IW_WANNA
+#undef IW_BE
+#undef IW_DOWN
+
 /* ===================================================== 4. 21 Guns
  * Green Day, 2009. Vocal line from the piano/vocal/guitar score Nika sent
  * (F major, 4/4, moderately slow, quarter = 84, 80 bars): intro, both
@@ -797,6 +910,7 @@ static const SongDef k_songs[SONG_COUNT] =
   [SONG_SANTA_CLAUS]        = SONG_AT("Santa Claus",         k_santa_claus,        B3,  36, 110U, 4U),
   [SONG_BEST_OF_BOTH]       = SONG_AT("Best of Both Worlds", k_best_of_both,       A3,  36, 121U, 4U),
   [SONG_NO_SURPRISES]       = SONG_AT("No Surprises",        k_no_surprises,       G4,  23, 197U, 4U),
+  [SONG_I_WANNA_BE_YOURS]   = SONG_AT("I Wanna Be Yours",    k_i_wanna_be_yours,   F3,  36, 112U, 8U),
   [SONG_21_GUNS]            = SONG_AT("21 Guns",             k_21_guns,            D4,  24, 179U, 4U),
   [SONG_SELFLESS]           = SONG_AT("Selfless",            k_selfless,           E4,  21, 123U, 4U),
   [SONG_ODE_TO_THE_METS]    = SONG_AT("Ode to the Mets",     k_ode_to_the_mets,    A3,  27, 163U, 4U),
@@ -809,7 +923,7 @@ static const char *const k_titles[SONG_COUNT] =
   "Lonely Day", "Happy Birthday", "Jingle Bells", "We Wish You", "Last Christmas",
   "Carol of the Bells", "All I Want", "Feliz Navidad", "Deck the Halls", "Let It Snow",
   "Santa Claus", "Best of Both Worlds", "No Surprises", "21 Guns", "Selfless",
-  "Ode to the Mets", "Golden Fanfare",
+  "Ode to the Mets", "I Wanna Be Yours", "Golden Fanfare",
 };
 
 /* New Year rotation, in the priority order. */
@@ -823,7 +937,7 @@ static const uint8_t k_xmas[] =
 /* Listening build (make app SONGS=all): every song in the Music menu. */
 static const uint8_t k_menu[] =
 {
-  SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_21_GUNS, SONG_BEST_OF_BOTH, SONG_SELFLESS,
+  SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_I_WANNA_BE_YOURS, SONG_21_GUNS, SONG_BEST_OF_BOTH, SONG_SELFLESS,
   SONG_ODE_TO_THE_METS, SONG_HAPPY_BIRTHDAY,
   SONG_JINGLE_BELLS, SONG_WE_WISH_YOU, SONG_LAST_CHRISTMAS, SONG_CAROL_OF_THE_BELLS,
   SONG_DECK_THE_HALLS, SONG_SANTA_CLAUS,
@@ -831,7 +945,7 @@ static const uint8_t k_menu[] =
 #else
 static const uint8_t k_menu[] =
 {
-  SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_21_GUNS, SONG_BEST_OF_BOTH, SONG_SELFLESS,
+  SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_I_WANNA_BE_YOURS, SONG_21_GUNS, SONG_BEST_OF_BOTH, SONG_SELFLESS,
   SONG_ODE_TO_THE_METS,
 };
 #endif

@@ -41,6 +41,7 @@ typedef enum
   SONG_21_GUNS,            /* Green Day, in the Music menu after No Surprises */
   SONG_SELFLESS,           /* The Strokes, in the Music menu after Best of Both Worlds */
   SONG_ODE_TO_THE_METS,    /* The Strokes, last in the Music menu */
+  SONG_I_WANNA_BE_YOURS,   /* Arctic Monkeys, in the Music menu after No Surprises */
   SONG_FANFARE,            /* golden birthday crowning, not in the menu */
   SONG_COUNT,
 } SongId;

@@ -236,13 +236,17 @@ TEST(music_click)
 /* ------------------------------------------------------------ catalogue */
 TEST(music_catalogue_menu)
 {
-  CHECK_EQ_INT(6, song_menu_count());
+  CHECK_EQ_INT(7, song_menu_count());
   CHECK_EQ_INT(SONG_LONELY_DAY, song_menu_at(0));
   CHECK_EQ_INT(SONG_NO_SURPRISES, song_menu_at(1));
-  CHECK_EQ_INT(SONG_21_GUNS, song_menu_at(2));
-  CHECK_EQ_INT(SONG_BEST_OF_BOTH, song_menu_at(3));
-  CHECK_EQ_INT(SONG_SELFLESS, song_menu_at(4));
-  CHECK_EQ_INT(SONG_ODE_TO_THE_METS, song_menu_at(5));
+  CHECK_EQ_INT(SONG_I_WANNA_BE_YOURS, song_menu_at(2));
+  CHECK_EQ_INT(SONG_21_GUNS, song_menu_at(3));
+  CHECK_EQ_INT(SONG_BEST_OF_BOTH, song_menu_at(4));
+  CHECK_EQ_INT(SONG_SELFLESS, song_menu_at(5));
+  CHECK_EQ_INT(SONG_ODE_TO_THE_METS, song_menu_at(6));
+  CHECK_EQ_STR("I Wanna Be Yours", song_title(SONG_I_WANNA_BE_YOURS));
+  /* 48 bars of 4/4 (the intro twice), counted in 32nds */
+  CHECK_EQ_INT(48 * 32 * 112, song_length_ms(SONG_I_WANNA_BE_YOURS));
   CHECK_EQ_STR("21 Guns", song_title(SONG_21_GUNS));
   CHECK_EQ_STR("Selfless", song_title(SONG_SELFLESS));
   CHECK_EQ_STR("Ode to the Mets", song_title(SONG_ODE_TO_THE_METS));
@@ -270,7 +274,8 @@ TEST(music_catalogue_songs_are_sane)
     total += d->count + sizeof(SongDef);
     CHECK(d->count > 10U);
     CHECK(d->sixteenth_ms >= 50U && d->sixteenth_ms <= 300U);
-    CHECK(d->beat_16ths == 4U || d->beat_16ths == 6U);
+    /* 8: a song counted in 32nds (I Wanna Be Yours), one unit = a 32nd */
+    CHECK(d->beat_16ths == 4U || d->beat_16ths == 6U || d->beat_16ths == 8U);
     CHECK(song_ev_pitch(d->notes[0]) != SONG_PITCH_TIE);
 
     uint32_t len16 = 0U;
