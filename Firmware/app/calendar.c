@@ -110,3 +110,9 @@ bool cal_alarm_wake_is_real(const DateTime *now, uint16_t grace_s, EventKind *ki
   }
   return false;
 }
+
+bool cal_locked(const DateTime *now)
+{
+  return cal_time_is_sane(now) && (now->year == CFG_LOCK_YEAR) && (now->month == CFG_BIRTHDAY_MONTH) &&
+         (now->day == (uint8_t)(CFG_BIRTHDAY_DAY - 1U)) && (now->hour >= CFG_LOCK_HOUR);
+}

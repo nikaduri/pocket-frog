@@ -64,4 +64,8 @@ AlarmPlan cal_alarm_plan(const DateTime *event_start);
  * New Year start (the clock then counts down to the start). */
 bool      cal_alarm_wake_is_real(const DateTime *now, uint16_t grace_s, EventKind *kind);
 
+/* The gift lock: Dec 19 of CFG_LOCK_YEAR from CFG_LOCK_HOUR:00 until the
+ * birthday starts at Dec 20 00:00. False when the time is not sane. */
+bool      cal_locked(const DateTime *now);
+
 #endif /* APP_CALENDAR_H */

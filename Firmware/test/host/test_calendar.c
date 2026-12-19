@@ -48,6 +48,18 @@ TEST(calendar_config_is_the_agreed_one)
   CHECK(CFG_EVENT_WAKE_GRACE_S < 3600U);
 }
 
+TEST(calendar_gift_lock_window)
+{
+  CHECK(!cal_locked(&(DateTime){ 2026, 12, 19, 12, 59, 59 }));
+  CHECK(cal_locked(&(DateTime){ 2026, 12, 19, 13, 0, 0 }));
+  CHECK(cal_locked(&(DateTime){ 2026, 12, 19, 23, 59, 59 }));
+  CHECK(!cal_locked(&(DateTime){ 2026, 12, 20, 0, 0, 0 }));
+  CHECK(!cal_locked(&(DateTime){ 2026, 12, 18, 18, 0, 0 }));
+  CHECK(!cal_locked(&(DateTime){ 2027, 12, 19, 18, 0, 0 }));   /* once only */
+  CHECK(!cal_locked(&(DateTime){ 2026, 11, 23, 18, 0, 0 }));
+  CHECK(!cal_locked(&(DateTime){ 2026, 12, 19, 24, 0, 0 }));   /* not sane */
+}
+
 TEST(calendar_sanity)
 {
   DateTime t = mk(2026, 1, 1, 0, 0, 0);

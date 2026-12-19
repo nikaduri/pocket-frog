@@ -38,7 +38,7 @@ static const char *const k_pp_name[]    = { "stay", "charge-screen", "goodnight"
 static const char *const k_vol_name[]   = { "low", "medium", "high" };
 static const char *const k_scr_name[UI_SCR_COUNT] = {
   "home", "menu", "music", "playing", "brightness", "low-notice", "empty-icon",
-  "please-charge", "charging", "clock-error", "clock-fix", "goodnight", "show", "sound", "about", "game" };
+  "please-charge", "charging", "clock-error", "clock-fix", "goodnight", "show", "sound", "about", "game", "locked" };
 #define NAME(t, i) (((uint32_t)(i) < (sizeof(t) / sizeof((t)[0]))) ? (t)[(i)] : "?")
 #endif
 
@@ -122,6 +122,7 @@ static void fill_env(UiEnv *e)
   e->clock_trusted     = clock_is_trusted(&s_clock);
   e->today             = clock_today_event(&s_clock);
   e->now               = *clock_now(&s_clock);
+  e->locked            = e->clock_trusted && cal_locked(&e->now);
   e->show_number       = 0U;
   if (e->today == EVENT_BIRTHDAY)      { if (clock_age(&s_clock, &age)) { e->show_number = age; } }
   else if (e->today == EVENT_NEW_YEAR) { e->show_number = e->now.year; }

@@ -91,6 +91,23 @@ static void go(Ui *u, uint8_t scr, uint32_t now)
   }
 }
 
+/* The gift lock: straight in from black (no glimpse of the screen before). */
+static void lock(Ui *u, uint32_t now)
+{
+  UiState *s = st(u);
+  mp_stop(u->music);
+  s->bowing = false;
+  go(u, UI_SCR_LOCKED, now);
+  s->from = NO_SCREEN;
+  s->phase_ms = now - CFG_UI_LOCK_SHAKE_MS;   /* no shake */
+}
+
+static bool lock_allows(uint8_t scr)
+{
+  return (scr == UI_SCR_LOCKED) || (scr == UI_SCR_CLOCK_FIX) || (scr == UI_SCR_SHOW) ||
+         (scr == UI_SCR_EMPTY_ICON) || (scr == UI_SCR_PLEASE_CHARGE) || (scr == UI_SCR_LOW_NOTICE);
+}
+
 static void open_menu(Ui *u, const UiEnv *env, UiMenuItem select, uint32_t now)
 {
   UiState *s = st(u);
@@ -174,6 +191,7 @@ void ui_init(Ui *u, Frog *frog, MusicPlayer *music, Show *show,
     case UI_START_HOME:
     default:                     go(u, UI_SCR_HOME, now_ms); frog_play(frog, FROG_ACT_WAKE, now_ms); break;
   }
+  if (env->locked && !lock_allows(s->screen)) { lock(u, now_ms); }
 }
 
 void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
@@ -194,6 +212,14 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
       return;
     case UI_SCR_EMPTY_ICON:
     case UI_SCR_PLEASE_CHARGE:
+      return;
+    case UI_SCR_LOCKED:
+      if (ev == BTN_SECRET) { break; }               /* the hidden clock fix still works */
+      if (!s->sleep_fade)
+      {
+        if (ev == BTN_HOME) { s->sleep_fade = true; } /* BTN2 long: fade out, Shutdown */
+        s->phase_ms = now_ms;                        /* anything else: the countdown shakes "no" */
+      }
       return;
     case UI_SCR_CLOCK_FIX:
       if (ev == BTN_SECRET) { go(u, env->clock_trusted ? UI_SCR_HOME : UI_SCR_CLOCK_ERROR, now_ms); }
@@ -387,6 +413,11 @@ bool ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms)
     s->bowing = false;
     go(u, UI_SCR_PLEASE_CHARGE, now_ms);
   }
+  else if (scr == UI_SCR_LOCKED)
+  {
+    /* no charging screen; idle: fade the lock screen out, then Shutdown */
+    if ((power_action == (uint8_t)PP_GOODNIGHT) && !s->sleep_fade) { s->sleep_fade = true; s->phase_ms = now_ms; }
+  }
   else if (power_action == (uint8_t)PP_GOODNIGHT)
   {
     if (scr == UI_SCR_GOODNIGHT) { return true; }
@@ -435,6 +466,9 @@ void ui_update(Ui *u, const UiEnv *env, UiOutput *out, uint32_t now_ms)
   uint32_t t = now_ms - s->screen_ms;
   uint8_t outfit;
   memset(out, 0, sizeof(*out));
+
+  if (env->locked && !lock_allows(s->screen))           { lock(u, now_ms); }
+  else if (!env->locked && (s->screen == UI_SCR_LOCKED)) { go(u, UI_SCR_HOME, now_ms); }
 
   /* screen logic */
   switch (s->screen)
@@ -1071,6 +1105,23 @@ static void draw_low_notice(const Ui *u, Canvas *c, uint32_t now)
   (void)gfx_text_center(c, 64, 52, &FONT_SMALL, "please charge", W);
 }
 
+/* The gift lock: time left to the birthday, big, across the blue part. */
+static void draw_locked(const UiState *s, const UiEnv *env, Canvas *c, uint32_t now)
+{
+  char txt[9];
+  uint32_t left = 86400U - ((uint32_t)env->now.hour * 3600U + (uint32_t)env->now.minute * 60U + env->now.second);
+  int16_t dx = 0;
+  if (!s->sleep_fade && ((uint32_t)(now - s->phase_ms) < CFG_UI_LOCK_SHAKE_MS)) { dx = ((now / 60U) & 1U) ? 3 : -3; }
+  (void)fmt_2(txt, left / 3600U);
+  txt[2] = ':';
+  (void)fmt_2(&txt[3], (left / 60U) % 60U);
+  txt[5] = ':';
+  (void)fmt_2(&txt[6], left % 60U);
+  draw_status(c, env, "Not yet!", now);
+  (void)gfx_text_center(c, (int16_t)(64 + dx), 21, &FONT_DIGITS, txt, W);
+  (void)gfx_text_center(c, 64, 53, &FONT_SMALL, "see you at midnight", W);
+}
+
 static void draw_empty_icon(Canvas *c)
 {
   icon_plug(c, 24, 30, W);
@@ -1243,6 +1294,7 @@ static void draw_screen(const Ui *u, const UiEnv *env, Canvas *c, uint8_t scr, u
     case UI_SCR_CLOCK_FIX:     draw_clock_fix(s, env, c); break;
     case UI_SCR_SHOW:          show_draw(u->show, c, now); break;
     case UI_SCR_GAME:          game_draw(u->game, c, now); break;
+    case UI_SCR_LOCKED:        draw_locked(s, env, c, now); break;
     default:                   break;
   }
 }

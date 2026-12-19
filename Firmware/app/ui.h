@@ -60,6 +60,7 @@ typedef enum
   UI_SCR_SOUND,          /* volume and interaction sounds */
   UI_SCR_ABOUT,          /* whose frog it is, firmware, device */
   UI_SCR_GAME,           /* Frog Run */
+  UI_SCR_LOCKED,         /* the gift lock: "Not yet!" and a countdown */
   UI_SCR_COUNT,
 } UiScreen;
 
@@ -86,6 +87,7 @@ typedef struct
   uint16_t   live_number;        /*   its age or year */
   uint32_t   live_countdown_ms;  /*   New Year before midnight: ms to midnight, else 0 */
   bool       clock_trusted;
+  bool       locked;             /* clock_trusted && cal_locked(&now) */
   DateTime   now;                /* for the hidden clock fix screen only */
   Brightness brightness;
   bool       brightness_locked;  /* BATT_LOW */

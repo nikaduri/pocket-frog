@@ -237,6 +237,65 @@ TEST(ui_home_christmas_tree_season)
   CHECK(lit(3, 30, 23, 34) < 200);
 }
 
+/* ------------------------------------------------------------ gift lock */
+
+static Rig *locked_rig(UiStart start)
+{
+  UiEnv e;
+  env_normal(&e);
+  e.now = (DateTime){ 2026, 12, 19, 13, 0, 5 };
+  e.locked = true;
+  Rig *r = rig_start(start, &e);
+  step(r, 1000U);
+  return r;
+}
+
+TEST(ui_lock_shows_countdown_and_ignores_buttons)
+{
+  Rig *r = locked_rig(UI_START_HOME);
+  CHECK_EQ_INT(UI_SCR_LOCKED, ui_screen(&r->ui));
+  (void)render(r, "locked");
+  CHECK(lit(0, 21, 128, 24) > 300);                 /* the big countdown */
+  CHECK_EQ_INT(0, straddles());
+  press(r, BTN_NEXT);
+  press(r, BTN_OK);
+  press(r, BTN_BACK);
+  CHECK_EQ_INT(UI_SCR_LOCKED, ui_screen(&r->ui));
+  (void)render(r, "locked_shake");
+  step(r, 1000U);
+  CHECK_EQ_INT(UI_SCR_LOCKED, ui_screen(&r->ui));
+  CHECK(!r->slept);
+  press(r, BTN_HOME);                               /* BTN2 long: off */
+  step(r, 2000U);
+  CHECK(r->slept);
+
+  r = locked_rig(UI_START_CHARGING);                /* USB in: still locked */
+  CHECK_EQ_INT(UI_SCR_LOCKED, ui_screen(&r->ui));
+  CHECK(ui_power_action(&r->ui, PP_CHARGE_SCREEN, r->now));
+  step(r, 100U);
+  CHECK_EQ_INT(UI_SCR_LOCKED, ui_screen(&r->ui));
+  CHECK(ui_power_action(&r->ui, PP_GOODNIGHT, r->now));   /* idle: fade, Shutdown */
+  step(r, 2000U);
+  CHECK(r->slept);
+}
+
+TEST(ui_lock_starts_and_ends_while_awake)
+{
+  Rig *r = home();
+  press(r, BTN_NEXT);
+  CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
+  r->env.locked = true;                             /* 13:00 passes in the menu */
+  step(r, 100U);
+  CHECK_EQ_INT(UI_SCR_LOCKED, ui_screen(&r->ui));
+  r->env.locked = false;                            /* midnight */
+  r->env.today = EVENT_BIRTHDAY;
+  r->env.live_event = EVENT_BIRTHDAY;
+  r->env.live_number = 18U;
+  ui_event_began(&r->ui, &r->env, r->now);
+  step(r, 100U);
+  CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
+}
+
 /* ------------------------------------------------------------ menu */
 
 TEST(ui_menu_cycles_and_wraps)
