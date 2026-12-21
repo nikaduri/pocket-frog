@@ -546,6 +546,58 @@ static const uint8_t k_i_wanna_be_yours[] =
 #undef IW_BE
 #undef IW_DOWN
 
+/* ===================================================== 3c. A Place for My Head
+ * Linkin Park, 2000. From the guitar score Nika sent (MuseScore, E minor,
+ * 4/4, quarter = 135, 56 bars, repeats written out): the riff note for note;
+ * the chorus, bridge and breakdown power chords as their roots; the held
+ * pre-chorus chords as eighth-note arpeggios. Played a minor third under
+ * three octaves up (C# minor), so the low E3 and the top E5 both fit in
+ * 1..4.5 kHz. */
+#undef LO
+#undef SHIFT
+#define LO    E3
+#define SHIFT 33
+
+#define PH_RIFF1   N(E4,_4), N(E4,_8), N(B4,_16), N(B4,_16), N(B4,_8), N(C5,_8), N(B4,_8), N(A4,_8)
+#define PH_RIFF2   N(G4,_4), N(G4,_8), N(F4,_16), N(F4,_16), N(F4,_8), N(F4,_8), N(F4,_8), N(G4,_8)
+#define PH_RIFF2B  R(_8), N(G4,_8), R(_8), N(F4,_16), N(F4,_16), N(F4,_8), N(F4,_8), N(F4,_8), N(G4,_8)
+#define PH_VERSE   PH_RIFF1, PH_RIFF2B
+/* E5 B5 B5 C5 B5 A5 | G5 G5 F5 F5 F5 F5 G5 */
+#define PH_CHORUS  N(E3,_4), N(E3,_8), N(B3,_8), N(B3,_8), N(C4,_8), N(B3,_8), N(A3,_8),   \
+                   N(G3,_4), N(G3,_8), N(F3,_8), N(F3,_8), N(F3,_8), N(F3,_8), N(G3,_8)
+#define PH_ARP(a, b, c)  N(a,_8), N(b,_8), N(c,_8), N(b,_8)
+#define PH_HOLD(a, b, c) PH_ARP(a, b, c), PH_ARP(a, b, c), PH_ARP(a, b, c), PH_ARP(a, b, c)
+#define PH_BREAK   N(E3,_8), N(E3,_8), R(_2), N(E3,_8), N(E3,_8), R(_1)
+#define PH_HIT1    N(E3,_8), N(E3,_8), R(_8), N(E3,_16), N(E3,_16), N(E3,_8), N(E3,_8), R(_4)
+#define PH_HIT2    N(E3,_8), N(E3,_8), R(_8), N(E3,_16), N(E3,_16), N(E3,_8), N(F3,_8), N(G4,_4)
+
+static const uint8_t k_place_for_my_head[] =
+{
+  PH_RIFF1, PH_RIFF2, PH_RIFF1, PH_RIFF2,                                 /* 1-4 */
+  PH_RIFF1, PH_RIFF2, PH_RIFF1, PH_RIFF2,                                 /* 1-4 again */
+  PH_VERSE, PH_VERSE, PH_VERSE, PH_VERSE, PH_VERSE,                       /* 5-14 verse */
+  PH_CHORUS, PH_CHORUS, PH_CHORUS, PH_CHORUS,                             /* 15-18 chorus, twice */
+  PH_VERSE, PH_VERSE, PH_VERSE, PH_VERSE,                                 /* 19-26 */
+  PH_HOLD(E4, B4, E5), PH_HOLD(D4, A4, D5), PH_HOLD(E3, B3, E4),          /* 27-32 pre-chorus */
+  PH_HOLD(A3, D4, A4), PH_HOLD(E4, B4, E5), PH_HOLD(D4, A4, D5),          /* 33-38 */
+  PH_CHORUS, PH_CHORUS, PH_CHORUS, PH_CHORUS,                             /* 39-42 chorus, twice */
+  PH_BREAK, PH_BREAK, PH_BREAK, PH_BREAK,                                 /* 43-46 breakdown, twice */
+  PH_CHORUS, PH_CHORUS, PH_CHORUS, PH_CHORUS,                             /* 47-50 bridge, twice */
+  PH_HIT1, PH_HIT2, PH_HIT1, PH_HIT2,                                     /* 51-54 last chorus */
+  PH_HIT1, PH_HIT2, PH_HIT1, PH_HIT2,                                     /* 51-54 again */
+  N(E3,_8), N(E3,_8), R(_4), R(_2),                                       /* 55 */
+};
+#undef PH_RIFF1
+#undef PH_RIFF2
+#undef PH_RIFF2B
+#undef PH_VERSE
+#undef PH_CHORUS
+#undef PH_ARP
+#undef PH_HOLD
+#undef PH_BREAK
+#undef PH_HIT1
+#undef PH_HIT2
+
 /* ===================================================== 4. 21 Guns
  * Green Day, 2009. Vocal line from the piano/vocal/guitar score Nika sent
  * (F major, 4/4, moderately slow, quarter = 84, 80 bars): intro, both
@@ -911,6 +963,7 @@ static const SongDef k_songs[SONG_COUNT] =
   [SONG_BEST_OF_BOTH]       = SONG_AT("Best of Both Worlds", k_best_of_both,       A3,  36, 121U, 4U),
   [SONG_NO_SURPRISES]       = SONG_AT("No Surprises",        k_no_surprises,       G4,  23, 197U, 4U),
   [SONG_I_WANNA_BE_YOURS]   = SONG_AT("I Wanna Be Yours",    k_i_wanna_be_yours,   F3,  36, 112U, 8U),
+  [SONG_PLACE_FOR_MY_HEAD]  = SONG_AT("A Place for My Head", k_place_for_my_head,  E3,  33, 111U, 4U),
   [SONG_21_GUNS]            = SONG_AT("21 Guns",             k_21_guns,            D4,  24, 179U, 4U),
   [SONG_SELFLESS]           = SONG_AT("Selfless",            k_selfless,           E4,  21, 123U, 4U),
   [SONG_ODE_TO_THE_METS]    = SONG_AT("Ode to the Mets",     k_ode_to_the_mets,    A3,  27, 163U, 4U),
@@ -923,7 +976,7 @@ static const char *const k_titles[SONG_COUNT] =
   "Lonely Day", "Happy Birthday", "Jingle Bells", "We Wish You", "Last Christmas",
   "Carol of the Bells", "All I Want", "Feliz Navidad", "Deck the Halls", "Let It Snow",
   "Santa Claus", "Best of Both Worlds", "No Surprises", "21 Guns", "Selfless",
-  "Ode to the Mets", "I Wanna Be Yours", "Golden Fanfare",
+  "Ode to the Mets", "I Wanna Be Yours", "A Place for My Head", "Golden Fanfare",
 };
 
 /* New Year rotation, in the priority order. */
@@ -937,7 +990,7 @@ static const uint8_t k_xmas[] =
 /* Listening build (make app SONGS=all): every song in the Music menu. */
 static const uint8_t k_menu[] =
 {
-  SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_I_WANNA_BE_YOURS, SONG_21_GUNS, SONG_BEST_OF_BOTH, SONG_SELFLESS,
+  SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_I_WANNA_BE_YOURS, SONG_PLACE_FOR_MY_HEAD, SONG_21_GUNS, SONG_BEST_OF_BOTH, SONG_SELFLESS,
   SONG_ODE_TO_THE_METS, SONG_HAPPY_BIRTHDAY,
   SONG_JINGLE_BELLS, SONG_WE_WISH_YOU, SONG_LAST_CHRISTMAS, SONG_CAROL_OF_THE_BELLS,
   SONG_DECK_THE_HALLS, SONG_SANTA_CLAUS,
@@ -945,7 +998,7 @@ static const uint8_t k_menu[] =
 #else
 static const uint8_t k_menu[] =
 {
-  SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_I_WANNA_BE_YOURS, SONG_21_GUNS, SONG_BEST_OF_BOTH, SONG_SELFLESS,
+  SONG_LONELY_DAY, SONG_NO_SURPRISES, SONG_I_WANNA_BE_YOURS, SONG_PLACE_FOR_MY_HEAD, SONG_21_GUNS, SONG_BEST_OF_BOTH, SONG_SELFLESS,
   SONG_ODE_TO_THE_METS,
 };
 #endif

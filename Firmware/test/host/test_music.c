@@ -236,14 +236,18 @@ TEST(music_click)
 /* ------------------------------------------------------------ catalogue */
 TEST(music_catalogue_menu)
 {
-  CHECK_EQ_INT(7, song_menu_count());
+  CHECK_EQ_INT(8, song_menu_count());
   CHECK_EQ_INT(SONG_LONELY_DAY, song_menu_at(0));
   CHECK_EQ_INT(SONG_NO_SURPRISES, song_menu_at(1));
   CHECK_EQ_INT(SONG_I_WANNA_BE_YOURS, song_menu_at(2));
-  CHECK_EQ_INT(SONG_21_GUNS, song_menu_at(3));
-  CHECK_EQ_INT(SONG_BEST_OF_BOTH, song_menu_at(4));
-  CHECK_EQ_INT(SONG_SELFLESS, song_menu_at(5));
-  CHECK_EQ_INT(SONG_ODE_TO_THE_METS, song_menu_at(6));
+  CHECK_EQ_INT(SONG_PLACE_FOR_MY_HEAD, song_menu_at(3));
+  CHECK_EQ_INT(SONG_21_GUNS, song_menu_at(4));
+  CHECK_EQ_INT(SONG_BEST_OF_BOTH, song_menu_at(5));
+  CHECK_EQ_INT(SONG_SELFLESS, song_menu_at(6));
+  CHECK_EQ_INT(SONG_ODE_TO_THE_METS, song_menu_at(7));
+  CHECK_EQ_STR("A Place for My Head", song_title(SONG_PLACE_FOR_MY_HEAD));
+  /* 79 bars of 4/4 with the repeats written out (the last empty bar left off) */
+  CHECK_EQ_INT(79 * 16 * 111, song_length_ms(SONG_PLACE_FOR_MY_HEAD));
   CHECK_EQ_STR("I Wanna Be Yours", song_title(SONG_I_WANNA_BE_YOURS));
   /* 48 bars of 4/4 (the intro twice), counted in 32nds */
   CHECK_EQ_INT(48 * 32 * 112, song_length_ms(SONG_I_WANNA_BE_YOURS));
