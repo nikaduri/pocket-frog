@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Set the frog device's RTC to Georgian time over SWD.
 
     make settime                 (or: python tools/settime.py)
