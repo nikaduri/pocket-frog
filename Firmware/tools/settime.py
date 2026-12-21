@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Set the frog device's RTC to Georgian time over SWD.
 
     make settime                 (or: python tools/settime.py)
@@ -126,7 +126,7 @@ def map_address(path: str) -> int:
 
 
 def run_cli(cli, *args):
-    r = subprocess.run([cli, "-c", "port=SWD", "mode=HOTPLUG", *args], capture_output=True, text=True)
+    r = subprocess.run([cli, "-c", "port=SWD", "mode=HOTPLUG", *args], capture_output=True, text=True, errors="replace")
     return r.returncode, r.stdout + r.stderr
 
 
@@ -189,7 +189,7 @@ def main():
         a.no_reset = (rc == 0)
     if not a.no_reset:
         print("waking the board (hardware reset over SWD)...")
-        r = subprocess.run([cli, "-c", "port=SWD", "mode=UR", "-hardRst"], capture_output=True, text=True)
+        r = subprocess.run([cli, "-c", "port=SWD", "mode=UR", "-hardRst"], capture_output=True, text=True, errors="replace")
         if r.returncode != 0:
             sys.exit("reset failed:\n" + (r.stdout + r.stderr)[-800:])
         time.sleep(1.5)
