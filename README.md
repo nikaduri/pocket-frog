@@ -99,6 +99,13 @@ Two stacked boards, designed in Altium (`PCB_Bottom/`, `PCB_Top/`). The full 3D 
 **Bottom board (PCB2):** MCU, power, charging, buzzer.
 **Top board (PCB1):** OLED, RTC with coin cell, the two buttons.
 
+| | Front | Back |
+|---|---|---|
+| **Bottom board** | ![Bottom board, component side: MCU, power, USB-C](images/PCB_Pics/bottom_1.png) | ![Bottom board, underside](images/PCB_Pics/bottom_2.png) |
+| **Top board** | ![Top board, OLED side](images/PCB_Pics/top_1.png) | ![Top board, underside: coin cell holder and buttons](images/PCB_Pics/top_2.png) |
+
+*3D views exported from Altium.*
+
 | Ref | Part | What it does |
 |---|---|---|
 | U1 | **STM32U031K8U6** (Cortex-M0+, 64 KB flash, 12 KB RAM, UFQFPN32) | everything |
@@ -400,6 +407,7 @@ Things learned during bring-up that only a hardware change can fix:
 | `PCB_Top/` | Altium project of the top board: OLED, RTC, buttons |
 | `3D_Model/` | printable case STLs and the full assembly (STEP and GLB) |
 | `docs/` | images for this README: renders of the device and screen frames |
+| `images/PCB_Pics/` | Altium 3D views of both boards, front and back |
 
 ---
 
