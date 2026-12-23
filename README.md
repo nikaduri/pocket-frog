@@ -408,6 +408,7 @@ Things learned during bring-up that only a hardware change can fix:
 | `3D_Model/` | printable case STLs and the full assembly (STEP and GLB) |
 | `docs/` | images for this README: renders of the device and screen frames |
 | `images/PCB_Pics/` | Altium 3D views of both boards, front and back |
+| `images/frog_previews/` | early previews of the frog's poses and animations, and Frog Run screens |
 
 ---
 
