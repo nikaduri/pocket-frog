@@ -394,5 +394,3 @@ Things learned during bring-up that only a hardware change can fix:
 | `images/frog_previews/` | early previews of the frog's poses and animations, and Frog Run screens |
 
 ---
-
-*Made with love.* 🐸
