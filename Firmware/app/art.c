@@ -1,10 +1,7 @@
-/**
- * @file    art.c
- * @brief   See art.h.
- *
- * RLE picture format (written by tools/img2c.py): one byte per run, row
- * major, runs may cross rows. Bits 7..6 = colour (0 transparent, 1 black,
- * 2 white), bits 5..0 = run length - 1 (1..64 pixels).
+/*
+ * Picture format (made by tools/img2c.py): one byte per run, going row by row, and runs
+ * can continue onto the next row. Bits 7..6 are the colour (0 transparent, 1 black, 2
+ * white), bits 5..0 are the run length - 1 (1..64 px).
  */
 #include "art.h"
 
@@ -20,9 +17,9 @@ static inline bool ink_hits(Ink ink, int16_t x, int16_t y)
   }
 }
 
-/* Clip box (inclusive) and an optional keep-out box inside it. */
+// clip box (inclusive), and maybe a box inside it to keep out of
 static int16_t s_cx0 = 0, s_cy0 = 0, s_cx1 = GFX_W - 1, s_cy1 = GFX_H - 1;
-static int16_t s_kx0 = 1, s_ky0 = 1, s_kx1 = 0, s_ky1 = 0;   /* empty */
+static int16_t s_kx0 = 1, s_ky0 = 1, s_kx1 = 0, s_ky1 = 0;   // empty
 
 void art_set_clip(int16_t x0, int16_t y0, int16_t x1, int16_t y1)
 {
@@ -92,7 +89,7 @@ int16_t art_ellipse_hw(int16_t rx, int16_t ry, int16_t dy)
   if (dy < 0) { dy = (int16_t)-dy; }
   if ((rx < 0) || (ry < 0) || (dy > ry)) { return -1; }
   if (ry == 0) { return rx; }
-  /* +ry rounds the ends so small ellipses look like ellipses, not diamonds */
+  // +ry rounds the ends, without it small ellipses look like diamonds
   q = (int32_t)ry * ry - (int32_t)dy * dy + ry;
   return (int16_t)isqrt32((uint32_t)(((int32_t)rx * rx * q) / ((int32_t)ry * ry)));
 }
@@ -171,7 +168,7 @@ void art_curve(Canvas *c, int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_
 
 void art_heart(Canvas *c, int16_t cx, int16_t cy, int16_t size, Ink ink)
 {
-  /* 1: 5x4, 2: 7x6, 3: 9x8 ... two bumps and a point */
+  // size 1 is 5x4, 2 is 7x6, 3 is 9x8 and so on. Two bumps and a point.
   int16_t s = (size < 1) ? 1 : size, y, w;
   art_fill_ellipse(c, (int16_t)(cx - s), (int16_t)(cy - s / 2), s, s, ink);
   art_fill_ellipse(c, (int16_t)(cx + s), (int16_t)(cy - s / 2), s, s, ink);
@@ -182,18 +179,18 @@ void art_heart(Canvas *c, int16_t cx, int16_t cy, int16_t size, Ink ink)
   }
 }
 
-/* Crown shape in local units: x -12..12, y 0 (band bottom) up to 15. */
+// crown shape in its own units: x -12..12, y from 0 (bottom of the band) to 15
 static bool crown_in(int32_t lx, int32_t ly)
 {
   static const int8_t k_cx[3] = { -9, 0, 9 }, k_h[3] = { 10, 13, 10 };
   uint8_t i;
   if ((ly < 0) || (lx < -12) || (lx > 12)) { return false; }
-  if (ly <= 4) { return true; }                          /* the band */
+  if (ly <= 4) { return true; }                          // band
   for (i = 0; i < 3U; i++)
   {
     int32_t dx = lx - k_cx[i], dy = ly - (k_h[i] + 1);
     if ((ly <= k_h[i]) && (((dx < 0) ? -dx : dx) <= (4 * (k_h[i] - ly)) / (k_h[i] - 4))) { return true; }
-    if ((dx * dx + dy * dy) <= 2) { return true; }      /* ball on the tip */
+    if ((dx * dx + dy * dy) <= 2) { return true; }      // ball on the tip
   }
   return false;
 }
@@ -219,11 +216,11 @@ void art_crown(Canvas *c, int16_t cx, int16_t base_y, uint8_t num, uint8_t den)
       else if (crown_at((int16_t)(x - 1), y, cx, base_y, num, den) || crown_at((int16_t)(x + 1), y, cx, base_y, num, den) ||
                crown_at(x, (int16_t)(y - 1), cx, base_y, num, den) || crown_at(x, (int16_t)(y + 1), cx, base_y, num, den))
       {
-        art_px(c, x, y, INK_BLACK);                      /* outline */
+        art_px(c, x, y, INK_BLACK);                      // outline
       }
     }
   }
-  /* jewels on the band, and a line along its top */
+  // jewels on the band and a line along the top of it
   {
     int16_t jy = (int16_t)(base_y - (2 * num + den / 2) / den);
     int16_t jx = (int16_t)((6 * num + den / 2) / den);
@@ -254,20 +251,20 @@ void art_star(Canvas *c, int16_t cx, int16_t cy, int16_t size, Ink ink)
   }
 }
 
-/* --------------------------------------------------------------- digits */
-/* 5x7 rounded digits, one byte per row, bit 4 = left column. */
+// digits
+// 5x7 rounded digits, a byte per row, bit 4 is the left column
 static const uint8_t k_digit_rows[10][7] =
 {
-  { 0x0E, 0x1B, 0x1B, 0x1B, 0x1B, 0x1B, 0x0E },  /* 0 */
-  { 0x06, 0x0E, 0x16, 0x06, 0x06, 0x06, 0x0F },  /* 1 */
-  { 0x0E, 0x1B, 0x03, 0x06, 0x0C, 0x18, 0x1F },  /* 2 */
-  { 0x0E, 0x1B, 0x03, 0x0E, 0x03, 0x1B, 0x0E },  /* 3 */
-  { 0x03, 0x07, 0x0B, 0x1B, 0x1F, 0x03, 0x03 },  /* 4 */
-  { 0x1F, 0x18, 0x1E, 0x03, 0x03, 0x1B, 0x0E },  /* 5 */
-  { 0x0E, 0x18, 0x18, 0x1E, 0x1B, 0x1B, 0x0E },  /* 6 */
-  { 0x1F, 0x03, 0x03, 0x06, 0x0C, 0x0C, 0x0C },  /* 7 */
-  { 0x0E, 0x1B, 0x1B, 0x0E, 0x1B, 0x1B, 0x0E },  /* 8 */
-  { 0x0E, 0x1B, 0x1B, 0x0F, 0x03, 0x03, 0x0E },  /* 9 */
+  { 0x0E, 0x1B, 0x1B, 0x1B, 0x1B, 0x1B, 0x0E },  // 0
+  { 0x06, 0x0E, 0x16, 0x06, 0x06, 0x06, 0x0F },  // 1
+  { 0x0E, 0x1B, 0x03, 0x06, 0x0C, 0x18, 0x1F },  // 2
+  { 0x0E, 0x1B, 0x03, 0x0E, 0x03, 0x1B, 0x0E },  // 3
+  { 0x03, 0x07, 0x0B, 0x1B, 0x1F, 0x03, 0x03 },  // 4
+  { 0x1F, 0x18, 0x1E, 0x03, 0x03, 0x1B, 0x0E },  // 5
+  { 0x0E, 0x18, 0x18, 0x1E, 0x1B, 0x1B, 0x0E },  // 6
+  { 0x1F, 0x03, 0x03, 0x06, 0x0C, 0x0C, 0x0C },  // 7
+  { 0x0E, 0x1B, 0x1B, 0x0E, 0x1B, 0x1B, 0x0E },  // 8
+  { 0x0E, 0x1B, 0x1B, 0x0F, 0x03, 0x03, 0x0E },  // 9
 };
 
 static uint8_t count_digits(uint16_t v)
@@ -289,9 +286,9 @@ static bool digit_cell(uint8_t d, int16_t col, int16_t row)
   return ((k_digit_rows[d][row] >> (4 - col)) & 1U) != 0U;
 }
 
-/* Is pixel (x, y) of a digit drawn at `cell` px per grid cell set? Cells are
- * squares; a corner is rounded off only where both of its side neighbours
- * are empty, so strokes stay solid and the outside is soft. */
+// Is pixel (x, y) of this digit set, at `cell` px per grid cell? Cells are square. A
+// corner only gets rounded if both cells next to it are empty, so the strokes stay solid
+// but the outside looks soft.
 static bool digit_px(uint8_t d, int16_t cell, int16_t x, int16_t y)
 {
   int16_t col, row, u, v, r, dx, dy, sx, sy;
@@ -304,7 +301,7 @@ static bool digit_px(uint8_t d, int16_t cell, int16_t x, int16_t y)
   sy = (v < r) ? -1 : ((v >= cell - r) ? 1 : 0);
   if ((sx == 0) || (sy == 0)) { return true; }
   if (digit_cell(d, (int16_t)(col + sx), row) || digit_cell(d, col, (int16_t)(row + sy))) { return true; }
-  /* distance from the corner circle's centre */
+  // distance from the centre of the corner circle
   dx = (int16_t)((sx < 0) ? (r - 1 - u) : (u - (cell - r)));
   dy = (int16_t)((sy < 0) ? (r - 1 - v) : (v - (cell - r)));
   return (dx * dx + dy * dy) <= (r - 1) * (r - 1) + (r - 1);
@@ -347,7 +344,7 @@ int16_t art_digits(Canvas *c, int16_t cx, int16_t cy, uint16_t value, int16_t ce
   return w;
 }
 
-/* --------------------------------------------------------------- pictures */
+// pictures
 void art_pic(Canvas *c, int16_t x, int16_t y, const ArtPic *p, bool flip_x)
 {
   const uint8_t *r = p->rle;
@@ -370,7 +367,7 @@ void art_pic(Canvas *c, int16_t x, int16_t y, const ArtPic *p, bool flip_x)
   }
 }
 
-/* --------------------------------------------------------------- maths */
+// maths
 int32_t art_ease_out(int32_t t)
 {
   int32_t u;
@@ -391,7 +388,7 @@ int32_t art_ease_in_out(int32_t t)
 
 int32_t art_ease_back(int32_t t)
 {
-  /* easeOutBack (c1 = 1.70158): overshoots about 10 %, then settles */
+  // easeOutBack (c1 = 1.70158), goes about 10 % over and comes back
   int32_t u, u2;
   if (t <= 0) { return 0; }
   if (t >= 256) { return 256; }

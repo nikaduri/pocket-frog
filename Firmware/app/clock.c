@@ -1,9 +1,6 @@
-/**
- * @file    clock.c
- * @brief   See clock.h. The trusted view of the RV-3028.
- *
- * Every RTC call is tried up to CLOCK_TRIES times, so one I2C glitch does
- * not flash the clock error screen or drop an alarm.
+/*
+ * Every RTC call gets up to CLOCK_TRIES attempts, so a single I2C glitch doesn't bring
+ * up the clock error screen or lose an alarm.
  */
 #include "clock.h"
 #include "config.h"
@@ -12,7 +9,7 @@
 
 static const DateTime k_epoch = { 2000U, 1U, 1U, 0U, 0U, 0U };
 
-/* ------------------------------------------------------------ port calls with retry */
+// port calls with retry
 static int rtc_get_time(const RtcPort *p, DateTime *t)
 {
   int st = -1;
@@ -69,7 +66,7 @@ static int rtc_stop_countdown(const RtcPort *p)
   return st;
 }
 
-/* ------------------------------------------------------------ read and validate */
+// reading and checking the time
 void clock_init(Clock *c, const RtcPort *rtc)
 {
   c->rtc = rtc;
@@ -102,7 +99,7 @@ ClockStatus clock_refresh(Clock *c)
 
   if (st != CLOCK_OK)
   {
-    c->have_prev = false;     /* no continuity across an untrusted read */
+    c->have_prev = false;     // don't compare across a bad read
     return st;
   }
 
@@ -111,8 +108,8 @@ ClockStatus clock_refresh(Clock *c)
     DateTime start;
     EventKind k;
     EventKind k2 = EVENT_NONE;
-    /* An event start in (prev, now], and now still in that event (its day,
-     * or the New Year seconds before midnight). */
+    // an event started in (prev, now] and we're still in it (that day, or the seconds
+    // before midnight for New Year)
     if (cal_next_event(&c->prev, &start, &k) && (dt_compare(&start, &t) <= 0) &&
         ((cal_event_today(&t) == k) ||
          (cal_alarm_wake_is_real(&t, CFG_EVENT_WAKE_GRACE_S, &k2) && (k2 == k))))
@@ -161,7 +158,7 @@ bool clock_age(const Clock *c, uint8_t *age)
   return clock_is_trusted(c) && cal_age(&c->now, age);
 }
 
-/* ------------------------------------------------------------ wake cause */
+// wake cause
 ClockWake clock_wake_cause(Clock *c, EventKind *event)
 {
   uint8_t flags = 0U, fired;
@@ -171,7 +168,7 @@ ClockWake clock_wake_cause(Clock *c, EventKind *event)
   if (rtc_get_flags(c->rtc, &flags) != 0) { return CLOCK_WAKE_NONE; }
   fired = (uint8_t)(flags & (RTC_FLAG_AF | RTC_FLAG_TF));
   if (fired == 0U) { return CLOCK_WAKE_FALSE_ALARM; }
-  (void)rtc_clear_flags(c->rtc, fired);      /* release INT */
+  (void)rtc_clear_flags(c->rtc, fired);      // lets go of INT
 
   if (clock_is_trusted(c) && cal_alarm_wake_is_real(&c->now, CFG_EVENT_WAKE_GRACE_S, &k))
   {
@@ -188,10 +185,9 @@ bool clock_rtc_fired(Clock *c)
   return (flags & (RTC_FLAG_AF | RTC_FLAG_TF)) != 0U;
 }
 
-/* ------------------------------------------------------------ arming */
-/* Arms the RTC for the trusted time c->now. `poll` keeps the USB poll
- * countdown going (battery empty); `poll` false stops it unless the near
- * event needs the countdown itself. */
+// setting the alarms
+// Sets up the RTC from c->now. `poll` keeps the USB poll countdown running (empty
+// battery). Without it the countdown is stopped, unless a near event needs it.
 static int arm(Clock *c, bool poll, bool touch_countdown)
 {
   const RtcPort *p = c->rtc;
@@ -209,15 +205,14 @@ static int arm(Clock *c, bool poll, bool touch_countdown)
     uint32_t s_now = 0U, s_start = 0U, delta;
     (void)dt_to_seconds(&c->now, &s_now);
     (void)dt_to_seconds(&start, &s_start);
-    delta = s_start - s_now;                       /* > 0: start is strictly after now */
+    delta = s_start - s_now;                       // > 0, the start is always after now
 
-    /* The alarm fires at the start's minute (seconds 00); a start with
-     * seconds (New Year, 23:59:54) is reached by the countdown from there. */
+    // The alarm goes off at second 00 of that minute. If the start has seconds (New
+    // Year, 23:59:54) the countdown covers the rest.
     if (touch_countdown && !poll && (delta <= (uint32_t)start.second + CFG_EVENT_NEAR_S))
     {
-      /* Countdown N fires no earlier than N-1 s after it starts (the chip:
-       * N .. N + 15.6 ms), and the true time is at most `delta` s before the
-       * start: N = delta + 1 is never early. */
+      // Countdown N never fires before N-1 s have passed (the chip says N .. N + 15.6
+      // ms), and the start is at most delta s away. So delta + 1 can't be early.
       if (rtc_start_countdown(p, (uint16_t)(delta + 1U)) != 0) { rc = -1; }
       countdown_used = true;
       if (cal_next_event(&start, &after, &k))
@@ -249,9 +244,9 @@ int clock_arm_for_sleep(Clock *c, bool battery_empty)
   (void)clock_refresh(c);
   if (rtc_clear_flags(c->rtc, RTC_FLAG_AF | RTC_FLAG_TF) != 0) { rc = -1; }
   if (arm(c, battery_empty, true) != 0) { rc = -1; }
-  /* An event began after the app's last look (midnight passed while we were
-   * on our way to sleep): wake again at once, so the RTC wake reports it as
-   * CLOCK_WAKE_EVENT. Countdown 1 fires within a second. */
+  // An event started after the app last looked, i.e. midnight passed on the way to
+  // sleep. Wake up again right away so it gets reported as CLOCK_WAKE_EVENT. A countdown
+  // of 1 fires within a second.
   if (clock_event_began(c, &k) && !battery_empty && clock_is_trusted(c))
   {
     if (rtc_start_countdown(c->rtc, 1U) != 0) { rc = -1; }
@@ -259,7 +254,7 @@ int clock_arm_for_sleep(Clock *c, bool battery_empty)
   return rc;
 }
 
-/* ------------------------------------------------------------ set / adjust */
+// set and adjust
 ClockStatus clock_set(Clock *c, const DateTime *t)
 {
   if (!dt_is_valid(t))      { return CLOCK_ERR_INVALID; }
@@ -272,14 +267,14 @@ ClockStatus clock_set(Clock *c, const DateTime *t)
     return CLOCK_ERR_BUS;
   }
   (void)rtc_clear_flags(c->rtc, RTC_FLAG_PORF | RTC_FLAG_AF);
-  c->have_prev = false;                      /* the jump itself is not a "began" */
+  c->have_prev = false;                      // jumping the time doesn't count as an event beginning
   c->began = EVENT_NONE;
   (void)clock_refresh(c);
   if (clock_is_trusted(c)) { (void)arm(c, false, false); }
   return c->status;
 }
 
-/* ------------------------------------------------------------ drift trim */
+// drift trim
 int clock_trim(Clock *c, uint32_t *anchor_s)
 {
   uint32_t now_s, k, per;
@@ -288,7 +283,7 @@ int clock_trim(Clock *c, uint32_t *anchor_s)
   if ((CFG_RTC_SLOW_PPB == 0U) || !clock_is_trusted(c) || !dt_to_seconds(&c->now, &now_s)) { return 0; }
   if ((*anchor_s == 0U) || (*anchor_s > now_s)) { *anchor_s = now_s; return 0; }
 
-  per = 1000000000UL / CFG_RTC_SLOW_PPB;          /* RTC seconds per second lost */
+  per = 1000000000UL / CFG_RTC_SLOW_PPB;          // RTC seconds until one is lost
   k = (now_s - *anchor_s) / per;
   if (k == 0U) { return 0; }
   t = c->now;
@@ -297,8 +292,8 @@ int clock_trim(Clock *c, uint32_t *anchor_s)
     *anchor_s = now_s;
     return 0;
   }
-  /* No retry: a write that went through but reported an error would add
-   * the seconds twice. The anchor stays, so the next wake tries again. */
+  // No retry here. If the write worked but came back as an error, we'd add the seconds
+  // twice. The anchor doesn't move, so the next wake tries again.
   if (c->rtc->step_on_tick(c->rtc->ctx, (int32_t)k) != 0) { return -1; }
   *anchor_s += k * per;
   (void)clock_refresh(c);

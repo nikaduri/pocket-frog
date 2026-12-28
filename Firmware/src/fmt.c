@@ -1,7 +1,3 @@
-/**
- * @file    fmt.c
- * @brief   See fmt.h.
- */
 #include "fmt.h"
 #include <stdint.h>
 #include <stdbool.h>

@@ -1,7 +1,4 @@
-/**
- * @file    test_clock.c
- * @brief   Clock tests against the simulated RV-3028 (fake_rtc.c).
- */
+// Clock tests with the simulated RV-3028 (fake_rtc.c).
 #include "test.h"
 #include "clock.h"
 #include "config.h"
@@ -26,8 +23,8 @@ static void boot(const DateTime *t)
   clock_init(&c, &f.port);
 }
 
-/* ------------------------------------------------------------ refresh */
-/* New Year y starts on Dec 31 of y - 1 at 23:59:(60 - CFG_NEWYEAR_LEAD_S). */
+// refresh
+// New Year y starts on Dec 31 of y - 1 at 23:59:(60 - CFG_NEWYEAR_LEAD_S)
 static DateTime ny_start(uint16_t y)
 {
   DateTime t = { (uint16_t)(y - 1U), 12U, 31U, 23U, 59U, (uint8_t)(60U - CFG_NEWYEAR_LEAD_S) };
@@ -58,7 +55,7 @@ TEST(clock_refresh_statuses)
   DateTime t = mk(2026, 12, 12, 12, 0, 0);
   uint8_t age = 99U;
   boot(&t);
-  CHECK_EQ_INT(CLOCK_OK, clock_refresh(&c));            /* Dec 12 2026: age 17 but a real date */
+  CHECK_EQ_INT(CLOCK_OK, clock_refresh(&c));            // Dec 12 2026: too early for an age, but it's a real date
   CHECK(!clock_age(&c, &age)); CHECK_EQ_INT(99, age);
 
   t = mk(2025, 12, 20, 0, 0, 0); fake_rtc_set_now(&f, &t, 0U);
@@ -87,7 +84,7 @@ TEST(clock_power_loss_is_never_trusted)
   CHECK_EQ_INT(CLOCK_OK, clock_refresh(&c));
   fake_rtc_power_loss(&f);
   CHECK_EQ_INT(CLOCK_ERR_POWER_LOST, clock_refresh(&c));
-  /* Even if the registers somehow still showed a good date, PORF wins. */
+  // even if the date looks fine, PORF wins
   fake_rtc_set_now(&f, &t, 0U);
   CHECK_EQ_INT(CLOCK_ERR_POWER_LOST, clock_refresh(&c));
   CHECK(!clock_is_trusted(&c));
@@ -98,7 +95,7 @@ TEST(clock_bus_errors_retry_then_fail)
 {
   DateTime t = mk(2027, 3, 3, 3, 3, 3);
   boot(&t);
-  f.fail_next = 2;                                      /* glitches are retried */
+  f.fail_next = 2;                                      // glitches get retried
   CHECK_EQ_INT(CLOCK_OK, clock_refresh(&c));
   f.dead = true;
   CHECK_EQ_INT(CLOCK_ERR_BUS, clock_refresh(&c));
@@ -113,7 +110,7 @@ TEST(clock_bus_errors_retry_then_fail)
   CHECK_EQ_INT(CLOCK_OK, clock_refresh(&c));
 }
 
-/* ------------------------------------------------------------ arming */
+// setting the alarm
 TEST(clock_arm_trusted_sets_the_next_event)
 {
   DateTime t = mk(2026, 12, 12, 21, 0, 0);
@@ -127,7 +124,7 @@ TEST(clock_arm_trusted_sets_the_next_event)
   t = mk(2026, 12, 20, 0, 2, 0); fake_rtc_set_now(&f, &t, 0U);
   (void)clock_refresh(&c);
   CHECK_EQ_INT(0, clock_arm_for_sleep(&c, false));
-  CHECK_EQ_INT(31, f.alarm.date);                       /* New Year next: Dec 31 23:59 */
+  CHECK_EQ_INT(31, f.alarm.date);                       // New Year is next, Dec 31 23:59
   CHECK_EQ_INT(23, f.alarm.hour); CHECK_EQ_INT(59, f.alarm.minute);
 }
 
@@ -139,11 +136,11 @@ TEST(clock_arm_untrusted_disables_the_alarm)
   CHECK_EQ_INT(0, clock_arm_for_sleep(&c, false));
   CHECK(f.alarm_on);
   fake_rtc_power_loss(&f);
-  f.alarm_on = true; f.aie = true;                      /* pretend it survived */
+  f.alarm_on = true; f.aie = true;                      // pretend it survived
   CHECK_EQ_INT(0, clock_arm_for_sleep(&c, false));
   CHECK(!f.alarm_on && !f.aie);
   CHECK(!f.timer_on);
-  CHECK_EQ_INT(0, clock_arm_for_sleep(&c, true));       /* the USB poll still works */
+  CHECK_EQ_INT(0, clock_arm_for_sleep(&c, true));       // the USB poll still works
   CHECK(!f.alarm_on);
   CHECK(f.timer_on && f.tie);
   CHECK(f.timer_ms_left > (CFG_EMPTY_POLL_S - 1U) * 1000U && f.timer_ms_left <= CFG_EMPTY_POLL_S * 1000U);
@@ -169,14 +166,14 @@ TEST(clock_arm_at_end_of_range)
   boot(&t);
   (void)clock_refresh(&c);
   CHECK_EQ_INT(0, clock_arm_for_sleep(&c, false));
-  CHECK(!f.alarm_on);                                   /* nothing left before 2100 */
+  CHECK(!f.alarm_on);                                   // nothing left before 2100
 }
 
-/* ------------------------------------------------------------ wake causes */
+// wake causes
 static ClockWake sleep_and_wake(EventKind *k)
 {
   CHECK(fake_rtc_sleep_until_int(&f, 400ULL * 86400ULL * 1000ULL));
-  fake_rtc_advance_ms(&f, 300U);                        /* boot */
+  fake_rtc_advance_ms(&f, 300U);                        // boot
   clock_init(&c, &f.port);
   (void)clock_refresh(&c);
   return clock_wake_cause(&c, k);
@@ -196,7 +193,7 @@ TEST(clock_monthly_false_alarm_then_real_birthday)
     DateTime now = *clock_now(&c);
     CHECK_EQ_INT(20, now.day);
     CHECK_EQ_INT(0, now.hour); CHECK_EQ_INT(0, now.minute);
-    CHECK(!fake_rtc_int_low(&f));                       /* flags cleared */
+    CHECK(!fake_rtc_int_low(&f));                       // flags cleared
     if (w == CLOCK_WAKE_EVENT)
     {
       CHECK_EQ_INT(EVENT_BIRTHDAY, k);
@@ -210,9 +207,9 @@ TEST(clock_monthly_false_alarm_then_real_birthday)
     REQUIRE(false_alarms <= 11);
     REQUIRE(clock_arm_for_sleep(&c, false) == 0);
   }
-  CHECK_EQ_INT(11, false_alarms);                      /* Jan 20 .. Nov 20 */
+  CHECK_EQ_INT(11, false_alarms);                      // Jan 20 .. Nov 20
   REQUIRE(clock_arm_for_sleep(&c, false) == 0);
-  /* New Year: the alarm minute (silent), then the countdown to 23:59:54 */
+  // New Year: the alarm minute (silent), then the countdown to 23:59:54
   CHECK_EQ_INT(CLOCK_WAKE_FALSE_ALARM, sleep_and_wake(&k));
   CHECK_EQ_INT(31, clock_now(&c)->day); CHECK_EQ_INT(59, clock_now(&c)->minute);
   REQUIRE(clock_arm_for_sleep(&c, false) == 0);
@@ -251,7 +248,7 @@ TEST(clock_wake_without_flags_is_a_false_alarm)
 
 TEST(clock_untrusted_alarm_wake_is_never_an_event)
 {
-  DateTime t = mk(2025, 12, 20, 0, 0, 1);               /* wrong year */
+  DateTime t = mk(2025, 12, 20, 0, 0, 1);               // wrong year
   EventKind k;
   boot(&t);
   (void)clock_refresh(&c);
@@ -282,9 +279,9 @@ TEST(clock_late_alarm_wake_outside_grace_is_not_an_event)
   CHECK_EQ_INT(CLOCK_WAKE_EVENT, clock_wake_cause(&c, &k));
 }
 
-/* ------------------------------------------------------------ the race */
-/* Going to sleep in the last seconds before midnight, with slow I2C and any
- * sub-second phase: the event must still wake us, once, right after 00:00. */
+// the midnight race
+// Going to sleep in the last seconds before midnight with slow I2C and any phase. The
+// event still has to wake us once, right after 00:00.
 TEST(clock_sleeping_just_before_midnight_never_misses)
 {
   static const uint16_t latency[] = { 0U, 1U, 7U, 50U, 180U };
@@ -307,7 +304,7 @@ TEST(clock_sleeping_just_before_midnight_never_misses)
         f.ms_per_call = latency[li];
         (void)clock_refresh(&c);
         REQUIRE(clock_is_trusted(&c));
-        if (clock_today_event(&c) == EVENT_BIRTHDAY) { cases++; continue; }  /* woke after 00:00: BTN1 path */
+        if (clock_today_event(&c) == EVENT_BIRTHDAY) { cases++; continue; }  // woke after 00:00, that's the BTN1 path
         REQUIRE(clock_arm_for_sleep(&c, false) == 0);
         f.ms_per_call = 0U;
         REQUIRE(fake_rtc_sleep_until_int(&f, 120000U));
@@ -320,9 +317,8 @@ TEST(clock_sleeping_just_before_midnight_never_misses)
         w = clock_wake_cause(&c, &k);
         CHECK_EQ_INT(CLOCK_WAKE_EVENT, w);
         CHECK_EQ_INT(EVENT_BIRTHDAY, k);
-        /* and the next sleep goes straight to New Year's alarm minute
-         * (Dec 31 23:59, a silent wake before the 23:59:54 start), no
-         * second birthday */
+        // the next sleep goes straight to New Year's alarm minute (Dec 31 23:59, a
+        // silent wake before the 23:59:54 start), no second birthday
         REQUIRE(clock_arm_for_sleep(&c, false) == 0);
         REQUIRE(fake_rtc_sleep_until_int(&f, 30ULL * 86400ULL * 1000ULL));
         fake_rtc_now(&f, &now);
@@ -335,10 +331,10 @@ TEST(clock_sleeping_just_before_midnight_never_misses)
   CHECK_EQ_INT(4 * 5 * 70 * 8, cases);
 }
 
-/* ------------------------------------------------------------ New Year start */
+// New Year start
 TEST(clock_new_year_wakes_silently_at_2359_then_counts_to_the_start)
 {
-  /* asleep since the morning: the alarm minute, then the countdown */
+  // asleep since morning: the alarm minute, then the countdown
   int cases = 0;
   for (uint16_t phase = 0U; phase < 1000U; phase = (uint16_t)(phase + 125U))
   for (uint16_t boot_ms = 20U; boot_ms < 700U; boot_ms = (uint16_t)(boot_ms + 170U))
@@ -356,7 +352,7 @@ TEST(clock_new_year_wakes_silently_at_2359_then_counts_to_the_start)
     fake_rtc_advance_ms(&f, boot_ms);
     clock_init(&c, &f.port);
     (void)clock_refresh(&c);
-    CHECK_EQ_INT(CLOCK_WAKE_FALSE_ALARM, clock_wake_cause(&c, &k));   /* silent */
+    CHECK_EQ_INT(CLOCK_WAKE_FALSE_ALARM, clock_wake_cause(&c, &k));   // silent
     CHECK(!clock_event_now(&c, &k));
     REQUIRE(clock_arm_for_sleep(&c, false) == 0);
     REQUIRE(fake_rtc_sleep_until_int(&f, 120000U));
@@ -369,7 +365,7 @@ TEST(clock_new_year_wakes_silently_at_2359_then_counts_to_the_start)
     CHECK_EQ_INT(CLOCK_WAKE_EVENT, clock_wake_cause(&c, &k));
     CHECK_EQ_INT(EVENT_NEW_YEAR, k);
     CHECK(clock_event_now(&c, &k));
-    CHECK(clock_ms_to_new_year(&c) >= 3000U);                       /* time for all of 3-2-1 */
+    CHECK(clock_ms_to_new_year(&c) >= 3000U);                       // enough for all of 3-2-1
     CHECK(clock_ms_to_new_year(&c) <= CFG_NEWYEAR_LEAD_S * 1000U);
     cases++;
   }
@@ -384,13 +380,13 @@ TEST(clock_ms_to_new_year_and_event_now)
   (void)clock_refresh(&c);
   CHECK_EQ_INT(3000, (int)clock_ms_to_new_year(&c));
   CHECK(clock_event_now(&c, &k)); CHECK_EQ_INT(EVENT_NEW_YEAR, k);
-  CHECK_EQ_INT(EVENT_NONE, clock_today_event(&c));                /* the day is still Dec 31 */
-  t = mk(2030, 1, 1, 0, 1, 30);                                   /* 96 s after the start */
+  CHECK_EQ_INT(EVENT_NONE, clock_today_event(&c));                // it's still Dec 31
+  t = mk(2030, 1, 1, 0, 1, 30);                                   // 96 s after it started
   fake_rtc_set_now(&f, &t, 0U);
   (void)clock_refresh(&c);
   CHECK_EQ_INT(0, (int)clock_ms_to_new_year(&c));
   CHECK(clock_event_now(&c, &k));
-  t = mk(2030, 1, 1, 0, 2, 0);                                    /* past the grace: replays only */
+  t = mk(2030, 1, 1, 0, 2, 0);                                    // past the grace, only replays now
   fake_rtc_set_now(&f, &t, 0U);
   (void)clock_refresh(&c);
   CHECK(!clock_event_now(&c, &k));
@@ -402,7 +398,7 @@ TEST(clock_ms_to_new_year_and_event_now)
   CHECK_EQ_INT(0, (int)clock_ms_to_new_year(&c));
 }
 
-/* ------------------------------------------------------------ awake at midnight */
+// awake at midnight
 TEST(clock_event_began_once_when_awake_across_midnight)
 {
   DateTime t = mk(2026, 12, 31, 23, 59, 40);
@@ -419,7 +415,7 @@ TEST(clock_event_began_once_when_awake_across_midnight)
     {
       began++;
       CHECK_EQ_INT(EVENT_NEW_YEAR, k);
-      CHECK_EQ_INT(2026, clock_now(&c)->year);                    /* the live 3-2-1 starts */
+      CHECK_EQ_INT(2026, clock_now(&c)->year);                    // live 3-2-1 starts
       CHECK_EQ_INT(60 - CFG_NEWYEAR_LEAD_S, clock_now(&c)->second);
       CHECK(clock_ms_to_new_year(&c) == CFG_NEWYEAR_LEAD_S * 1000U);
     }
@@ -455,13 +451,12 @@ TEST(clock_event_began_not_across_an_untrusted_gap)
   f.dead = false;
   fake_rtc_advance_ms(&f, 1000U);
   CHECK_EQ_INT(CLOCK_OK, clock_refresh(&c));
-  /* We cannot tell when the bus came back; a missed start is safer than a
-   * start reported for the wrong reason. The BTN1-on-event-day path still
-   * plays the show. */
+  // We can't tell when the bus came back. Missing a start is better than reporting one
+  // for the wrong reason, and BTN1 on that day still plays the show.
   CHECK(!clock_event_began(&c, &k));
 }
 
-/* ------------------------------------------------------------ set / adjust */
+// set and adjust
 TEST(clock_set_validates_and_applies)
 {
   DateTime t = mk(2000, 1, 1, 0, 0, 0), bad, good = mk(2026, 12, 12, 15, 30, 7);
@@ -498,7 +493,7 @@ TEST(clock_set_does_not_report_a_began_for_the_jump)
   fake_rtc_advance_ms(&f, 1000U);
   (void)clock_refresh(&c);
   CHECK(!clock_event_began(&c, &k));
-  CHECK_EQ_INT(EVENT_BIRTHDAY, clock_today_event(&c));   /* a BTN1 wake would still play it */
+  CHECK_EQ_INT(EVENT_BIRTHDAY, clock_today_event(&c));   // BTN1 would still play it
 }
 
 TEST(clock_set_just_before_midnight_reports_the_start)
@@ -537,7 +532,7 @@ TEST(clock_adjust_minutes)
 
   t = mk(2026, 1, 1, 0, 0, 30);
   fake_rtc_set_now(&f, &t, 0U);
-  CHECK_EQ_INT(CLOCK_ERR_NOT_SANE, clock_adjust_minutes(&c, -1));   /* would leave 2026 */
+  CHECK_EQ_INT(CLOCK_ERR_NOT_SANE, clock_adjust_minutes(&c, -1));   // would end up outside 2026
   CHECK(same(clock_now(&c), &t));
 
   fake_rtc_power_loss(&f);
@@ -554,7 +549,7 @@ TEST(clock_arm_with_porf_but_plausible_registers_disables_the_alarm)
 {
   DateTime t = mk(2026, 12, 16, 10, 0, 0);
   boot(&t);
-  f.flags |= RTC_FLAG_PORF;                 /* time lost, registers look fine */
+  f.flags |= RTC_FLAG_PORF;                 // time is lost but the registers look fine
   f.alarm_on = true; f.aie = true;
   CHECK_EQ_INT(CLOCK_ERR_POWER_LOST, clock_refresh(&c));
   CHECK_EQ_INT(0, clock_arm_for_sleep(&c, false));
@@ -567,15 +562,15 @@ TEST(clock_event_began_needs_the_event_day)
   EventKind k;
   boot(&t);
   (void)clock_refresh(&c);
-  fake_rtc_set_now(&f, &later, 0U);         /* the time jumped behind our back */
+  fake_rtc_set_now(&f, &later, 0U);         // the time jumped without us knowing
   CHECK_EQ_INT(CLOCK_OK, clock_refresh(&c));
   CHECK(!clock_event_began(&c, &k));
 }
 
-/* ------------------------------------------------------------ manual timer timing */
-/* The application manual (4.8.3) gives the 1 Hz countdown's first period as
- * n s .. n s + 15.625 ms, not the shorter (n-1, n] the other tests use. The
- * midnight race must hold with that timing too. */
+// countdown timing from the manual
+// The application manual (4.8.3) says the first period of the 1 Hz countdown is n s .. n
+// s + 15.625 ms, not the shorter (n-1, n] of the other tests. The midnight race has to
+// work with that too.
 TEST(clock_sleeping_just_before_midnight_with_the_manual_countdown_timing)
 {
   int cases = 0;
@@ -598,7 +593,7 @@ TEST(clock_sleeping_just_before_midnight_with_the_manual_countdown_timing)
     REQUIRE(fake_rtc_sleep_until_int(&f, 120000U));
     fake_rtc_now(&f, &now);
     CHECK(secs_after(&now, ny_start(2031)) >= 0);
-    CHECK(secs_after(&now, ny_start(2031)) <= 3);       /* at or just after 23:59:54 */
+    CHECK(secs_after(&now, ny_start(2031)) <= 3);       // right at 23:59:54 or just after
     fake_rtc_advance_ms(&f, 300U);
     clock_init(&c, &f.port);
     (void)clock_refresh(&c);
@@ -622,7 +617,7 @@ TEST(clock_manual_timing_poll_is_never_early)
   CHECK(f.elapsed_ms >= 60000U && f.elapsed_ms <= 60016U);
 }
 
-/* ------------------------------------------------------------ peeking at the flags */
+// looking at the flags without clearing them
 TEST(clock_rtc_fired_peeks_without_clearing)
 {
   DateTime t = mk(2027, 6, 1, 10, 0, 0);
@@ -632,18 +627,18 @@ TEST(clock_rtc_fired_peeks_without_clearing)
   CHECK(!clock_rtc_fired(&c));
   f.flags |= RTC_FLAG_TF;
   CHECK(clock_rtc_fired(&c));
-  CHECK(clock_rtc_fired(&c));                         /* still set: only a peek */
+  CHECK(clock_rtc_fired(&c));                         // still set, we only looked
   CHECK_EQ_INT(CLOCK_WAKE_POLL, clock_wake_cause(&c, &k));
   CHECK(!clock_rtc_fired(&c));
   f.flags |= RTC_FLAG_AF;
   CHECK(clock_rtc_fired(&c));
-  f.flags = RTC_FLAG_BSF | RTC_FLAG_UF;               /* other flags are not a wake */
+  f.flags = RTC_FLAG_BSF | RTC_FLAG_UF;               // other flags don't count as a wake
   CHECK(!clock_rtc_fired(&c));
   f.dead = true;
-  CHECK(!clock_rtc_fired(&c));                        /* no answer: not proof of an RTC wake */
+  CHECK(!clock_rtc_fired(&c));                        // no answer doesn't prove it was the RTC
 }
 
-/* ------------------------------------------------------------ drift trim */
+// drift trim
 #define TRIM_PER ((uint32_t)(1000000000UL / CFG_RTC_SLOW_PPB))
 
 TEST(clock_trim_unknown_anchor_starts_from_now)
@@ -651,7 +646,7 @@ TEST(clock_trim_unknown_anchor_starts_from_now)
   DateTime t = mk(2027, 3, 1, 12, 0, 0);
   uint32_t a = 0U, now_s = 0U;
   boot(&t);
-  CHECK_EQ_INT(0, clock_trim(&c, &a));            /* untrusted: nothing */
+  CHECK_EQ_INT(0, clock_trim(&c, &a));            // not trusted, do nothing
   CHECK_EQ_INT(0, (long long)a);
   (void)clock_refresh(&c);
   CHECK_EQ_INT(0, clock_trim(&c, &a));
@@ -669,21 +664,21 @@ TEST(clock_trim_adds_owed_seconds_at_a_tick_and_carries_the_fraction)
   (void)clock_trim(&c, &a);
   a0 = a;
 
-  /* just under one second owed: nothing */
+  // just under a second owed: nothing
   fake_rtc_advance_ms(&f, (uint64_t)(TRIM_PER - 1U) * 1000U);
   (void)clock_refresh(&c);
   CHECK_EQ_INT(0, clock_trim(&c, &a));
   CHECK_EQ_INT(a0, a);
 
-  /* 2.5 periods: two seconds, half a period carried */
+  // 2.5 periods: two seconds, half a period left over
   fake_rtc_advance_ms(&f, (uint64_t)(TRIM_PER + TRIM_PER / 2U + 1U) * 1000U + 300U);
   (void)clock_refresh(&c);
   {
     DateTime before = *clock_now(&c);
     CHECK_EQ_INT(2, clock_trim(&c, &a));
     CHECK_EQ_INT(1, f.n_step);
-    CHECK_EQ_INT(0, f.phase_ms);                  /* written right at the tick */
-    CHECK_EQ_INT(3, secs_after(clock_now(&c), before));   /* the tick + 2 */
+    CHECK_EQ_INT(0, f.phase_ms);                  // written right on the tick
+    CHECK_EQ_INT(3, secs_after(clock_now(&c), before));   // the tick + 2
   }
   CHECK_EQ_INT(a0 + 2U * TRIM_PER, a);
   CHECK(clock_is_trusted(&c));
@@ -696,10 +691,10 @@ TEST(clock_trim_bad_anchor_restarts)
   boot(&t);
   (void)clock_refresh(&c);
   (void)dt_to_seconds(&t, &now_s);
-  a = now_s + 100U;                                /* clock was set back */
+  a = now_s + 100U;                                // clock was set back
   CHECK_EQ_INT(0, clock_trim(&c, &a));
   CHECK_EQ_INT(now_s, a);
-  a = now_s - (CFG_RTC_TRIM_MAX_S + 1U) * TRIM_PER; /* absurdly much owed */
+  a = now_s - (CFG_RTC_TRIM_MAX_S + 1U) * TRIM_PER; // way too much owed
   CHECK_EQ_INT(0, clock_trim(&c, &a));
   CHECK_EQ_INT(now_s, a);
   CHECK_EQ_INT(0, f.n_step);

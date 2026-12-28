@@ -1,7 +1,3 @@
-/**
- * @file    settings.c
- * @brief   See settings.h.
- */
 #include "settings.h"
 #include <string.h>
 
@@ -27,7 +23,7 @@ static void encode_ee(const Settings *s, uint8_t ee[SETTINGS_EE_SIZE])
   ee[1] = b;
   uint8_t v = (uint8_t)s->volume;
   if (v >= (uint8_t)VOL_COUNT) { v = (uint8_t)VOL_MEDIUM; }
-  v = (uint8_t)((v + (uint8_t)VOL_COUNT - (uint8_t)VOL_MEDIUM) % (uint8_t)VOL_COUNT);  /* medium = 0 */
+  v = (uint8_t)((v + (uint8_t)VOL_COUNT - (uint8_t)VOL_MEDIUM) % (uint8_t)VOL_COUNT);  // medium = 0
   ee[2] = (uint8_t)((s->click_sound ? SETTINGS_FLAG_CLICK : 0U) | (uint8_t)(v << SETTINGS_VOL_SHIFT));
   ee[3] = settings_crc8(ee, 3U);
 }
@@ -61,8 +57,8 @@ static void encode_trim(uint32_t v, uint8_t b[SETTINGS_TRIM_SIZE])
   b[4] = settings_crc8(b, 4U);
 }
 
-/* Writes the bytes of a block that differ from the shadow (all of them
- * when the chip state is unknown). Returns 0 or the first port error. */
+// Writes the bytes that are different from our copy, or all of them if we don't know
+// what the chip has. Returns 0 or the first error.
 static int write_block(const NvPort *nv, uint8_t addr, const uint8_t *val, uint8_t *shadow,
                        uint8_t len, uint8_t *known, uint8_t bit)
 {
@@ -77,7 +73,8 @@ static int write_block(const NvPort *nv, uint8_t addr, const uint8_t *val, uint8
     int st;
     if (val[i] == shadow[i]) { continue; }
     st = nv->eeprom_write(nv->ctx, (uint8_t)(addr + i), &val[i], 1U);
-    if (st != 0) { *known &= (uint8_t)~bit; return st; }   /* chip state unknown: rewrite all next time */
+    if (st != 0) { *known &= (uint8_t)~bit; return st; }   // no idea what the chip has now, rewrite it all
+                                                           // next time
     shadow[i] = val[i];
   }
   return 0;
@@ -111,7 +108,7 @@ bool settings_load(Settings *s, const NvPort *nv)
     uint8_t b[SETTINGS_BEST_SIZE];
     if (nv->eeprom_read(nv->ctx, SETTINGS_BEST_ADDR, b, SETTINGS_BEST_SIZE) == 0)
     {
-      /* a never-written block fails the CRC: no best yet, not an error */
+      // a block that was never written fails the CRC, that just means no best yet
       if (settings_crc8(b, 3U) == b[3])
       {
         s->game_best = (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16);
@@ -126,7 +123,7 @@ bool settings_load(Settings *s, const NvPort *nv)
     uint8_t b[SETTINGS_TRIM_SIZE];
     if (nv->eeprom_read(nv->ctx, SETTINGS_TRIM_ADDR, b, SETTINGS_TRIM_SIZE) == 0)
     {
-      /* never written: CRC fails, the reference is unknown (not an error) */
+      // never written: the CRC fails and the reference is unknown, that's fine
       if (settings_crc8(b, 4U) == b[4])
       {
         s->trim_anchor = (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);

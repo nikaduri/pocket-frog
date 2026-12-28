@@ -1,7 +1,3 @@
-/**
- * @file    power_policy.c
- * @brief   See power_policy.h.
- */
 #include "power_policy.h"
 #include "config.h"
 
@@ -48,8 +44,8 @@ PowerAction pp_update(PowerPolicy *p, uint32_t now_ms, BattState s, bool busy)
 
   if (busy)
   {
-    /* busy (song, show, clock fix) counts like activity: when it ends, a
-     * new idle stretch starts, even if goodnight was sent before it began */
+    // busy (song, show, clock fix) counts as activity: a new idle stretch starts when it
+    // ends, even if goodnight already went out before
     p->last_activity_ms   = now_ms;
     p->charge_screen_sent = false;
     p->goodnight_sent     = false;

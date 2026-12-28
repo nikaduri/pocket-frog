@@ -1,15 +1,10 @@
-/**
- * @file    show.c
- * @brief   See show.h.
+/*
+ * A show is a list of scenes with start times from show_start() (the song scene is as
+ * long as the song). show_update() fires the cues (frog, music) when they're due.
  *
- * A show is a list of scenes with fixed start times worked out in
- * show_start() (the song scene is as long as the song). show_update() fires
- * the cues (frog actions, music) as their time comes; show_draw() draws any
- * moment from the time alone: fireworks, confetti, balloons and sparkles are
- * functions of (seed, time), so nothing is stored per particle, frames are
- * repeatable for a seed, and skipping is just stopping.
- *
- * No text anywhere: the only digits are the age and the year.
+ * show_draw() draws any moment from the time alone. Fireworks, confetti, balloons and
+ * sparkles are functions of (seed, time), so no particle needs memory, the same seed
+ * always looks the same, and skipping is just stopping.
  */
 #include "show.h"
 #include "art.h"
@@ -18,7 +13,7 @@
 #include "config.h"
 #include <string.h>
 
-/* ------------------------------------------------------------ scenes */
+// scenes
 enum { B_CANDLE = 0, B_BRING, B_SONG, B_COUNT, B_BLOW, B_HUG, B_GOLD, B_END };
 enum { N_COUNTDOWN = 0, N_FIREWORKS, N_YEAR, N_SONG, N_FINALE, N_END };
 
@@ -27,37 +22,37 @@ enum { N_COUNTDOWN = 0, N_FIREWORKS, N_YEAR, N_SONG, N_FINALE, N_END };
 #define B_COUNT_MS      8000U
 #define B_BLOW_MS       5000U
 #define B_HUG_MS        6000U
-#define B_GOLD_MS       14000U  /* golden birthday only; 0 otherwise */
-#define GOLD_LAND_MS    2000U   /* the crown lands on the frog */
+#define B_GOLD_MS       14000U  // only on the golden birthday, otherwise 0
+#define GOLD_LAND_MS    2000U   // when the crown lands on the frog
 #define B_SONG_MIN_MS   13000U
 #define B_SONG_MAX_MS   22000U
 
-#define N_COUNTDOWN_MAX_MS 70000U  /* live countdown scene, capped */
+#define N_COUNTDOWN_MAX_MS 70000U  // longest live countdown scene
 #define N_FIREWORKS_MS  10000U
 #define N_YEAR_MS       6500U
 #define N_FINALE_MS     7000U
 #define N_SONG_MIN_MS   33000U
 #define N_SONG_MAX_MS   60000U
 
-/* frog sizes in the shows (num/16 of full size) */
+// frog sizes, num/16 of the full one
 #define FROG_NUM_BIG    10U
 #define FROG_NUM_SMALL  8U
 #define FROG_DEN        16U
 #define GROUND_Y        63
-/* The panel's top 16 rows glow yellow, the rest blue: numbers stay whole in
- * the blue part, the sky effects and the year up top use the yellow band. */
+// The top 16 rows are yellow and the rest blue. Numbers stay in the blue part, the sky
+// and the year at the top use the yellow one.
 #define YELLOW_ROWS     16
-#define NUM_Y           28   /* centre of the age in the blue part */
+#define NUM_Y           28   // centre of the age, in the blue part
 
 typedef struct
 {
-  uint32_t scene_at[8];   /* scene start, ms after show start; [last] = end */
+  uint32_t scene_at[8];   // start of each scene in ms, the last entry is the end
   uint8_t  scenes;
-  uint8_t  scene;         /* current scene */
-  uint8_t  cue;           /* next cue */
+  uint8_t  scene;         // current scene
+  uint8_t  cue;           // next cue
   uint8_t  pad;
-  uint32_t seed;          /* effects seed */
-  uint32_t song_ms;       /* New Year: the song scene, for re-layout */
+  uint32_t seed;          // for the effects
+  uint32_t song_ms;       // length of the song scene (New Year), to lay it out again
 } ShowState;
 
 _Static_assert(sizeof(ShowState) <= sizeof(((Show *)0)->priv), "Show.priv too small");
@@ -65,15 +60,15 @@ _Static_assert(sizeof(ShowState) <= sizeof(((Show *)0)->priv), "Show.priv too sm
 static ShowState *st(Show *s)             { return (ShowState *)(void *)s->priv; }
 static const ShowState *cst(const Show *s) { return (const ShowState *)(const void *)s->priv; }
 
-/* ------------------------------------------------------------ cues */
-typedef enum { CUE_FROG = 0, CUE_SONG, CUE_HAT, CUE_STOP_SONG, CUE_FANFARE } CueKind;   /* CUE_HAT: arg = outfit */
+// cues
+typedef enum { CUE_FROG = 0, CUE_SONG, CUE_HAT, CUE_STOP_SONG, CUE_FANFARE } CueKind;   // for CUE_HAT arg is the outfit
 typedef struct { uint8_t scene; uint16_t at_ms; uint8_t kind; uint8_t arg; } Cue;
 
 static const Cue k_bday_cues[] =
 {
   { B_CANDLE, 0,    CUE_FROG, FROG_ACT_WALK },
-  { B_BRING,  3300, CUE_FROG, FROG_ACT_BOW },     /* puts the cake down */
-  { B_BRING,  4300, CUE_FROG, FROG_ACT_WALK },    /* steps aside */
+  { B_BRING,  3300, CUE_FROG, FROG_ACT_BOW },     // puts the cake down
+  { B_BRING,  4300, CUE_FROG, FROG_ACT_WALK },    // steps aside
   { B_SONG,   0,    CUE_HAT,  1 },
   { B_SONG,   0,    CUE_SONG, 0 },
   { B_SONG,   0,    CUE_FROG, FROG_ACT_CLAP },
@@ -81,13 +76,13 @@ static const Cue k_bday_cues[] =
   { B_COUNT,  3400, CUE_FROG, FROG_ACT_DANCE },
   { B_BLOW,   0,    CUE_STOP_SONG, 0 },
   { B_BLOW,   0,    CUE_FROG, FROG_ACT_BLOW },
-  { B_BLOW,   2300, CUE_FROG, FROG_ACT_BOOP },     /* giggle and a heart */
+  { B_BLOW,   2300, CUE_FROG, FROG_ACT_BOOP },     // giggles, with a heart
   { B_HUG,    600,  CUE_FROG, FROG_ACT_HUG },
   { B_HUG,    4000, CUE_FROG, FROG_ACT_WAVE },
-  /* golden birthday: the age rises into the gold band, a crown floats down
-   * onto the frog to a fanfare, golden rays, coins and fireworks */
+  // golden birthday: the age moves up, the crown floats down with a fanfare, then golden
+  // rays, coins and fireworks
   { B_GOLD,   0,    CUE_FROG, FROG_ACT_LOOKUP },
-  { B_GOLD,   400,  CUE_HAT,  0 },                    /* the party hat comes off */
+  { B_GOLD,   400,  CUE_HAT,  0 },                    // takes the party hat off
   { B_GOLD,   GOLD_LAND_MS, CUE_HAT, FROG_CROWN },
   { B_GOLD,   GOLD_LAND_MS, CUE_FANFARE, 0 },
   { B_GOLD,   GOLD_LAND_MS, CUE_FROG, FROG_ACT_STARTLED },
@@ -117,7 +112,7 @@ static const Cue *cues_of(const Show *s, uint8_t *n)
   return k_bday_cues;
 }
 
-/* ------------------------------------------------------------ helpers */
+// helpers
 static uint32_t clampu(uint32_t v, uint32_t lo, uint32_t hi) { return (v < lo) ? lo : ((v > hi) ? hi : v); }
 static int32_t prog(uint32_t t, uint32_t a, uint32_t b)
 {
@@ -137,9 +132,8 @@ static uint8_t scene_at(const ShowState *ss, uint32_t t)
 
 static uint32_t show_len(const ShowState *ss) { return ss->scene_at[ss->scenes]; }
 
-/* New Year scenes. The countdown scene lasts until midnight: the last three
- * seconds show 3, 2, 1, anything before that is the dark sky. A replay has
- * no countdown and opens on the fireworks. */
+// New Year scenes. The countdown runs until midnight: 3, 2, 1 on the last three seconds
+// and just a dark sky before that. A replay skips it and starts with the fireworks.
 static void ny_layout(ShowState *ss, uint32_t countdown_ms)
 {
   if (countdown_ms > N_COUNTDOWN_MAX_MS) { countdown_ms = N_COUNTDOWN_MAX_MS; }
@@ -151,7 +145,7 @@ static void ny_layout(ShowState *ss, uint32_t countdown_ms)
   ss->scene_at[N_END]       = ss->scene_at[N_FINALE] + N_FINALE_MS;
 }
 
-/* ------------------------------------------------------------ API */
+// API
 void show_start(Show *s, EventKind kind, uint16_t number, uint8_t xmas_pick, uint32_t countdown_ms,
                 Frog *frog, MusicPlayer *music, uint32_t seed, uint32_t now_ms)
 {
@@ -268,7 +262,7 @@ void show_skip(Show *s)
 
 uint32_t show_length_ms(const Show *s) { return show_len(cst(s)); }
 
-/* ------------------------------------------------------------ props */
+// props
 static void draw_stars(Canvas *c, uint32_t seed, uint32_t t, int16_t max_y)
 {
   uint8_t i;
@@ -277,13 +271,13 @@ static void draw_stars(Canvas *c, uint32_t seed, uint32_t t, int16_t max_y)
     uint32_t h = hash2(seed, i);
     int16_t x = (int16_t)(h % 128U), y = (int16_t)((h >> 8) % (uint32_t)max_y);
     uint32_t tw = hash2(h, (t + (h & 1023U)) / 700U);
-    if ((tw & 7U) == 0U) { continue; }                 /* twinkle off */
+    if ((tw & 7U) == 0U) { continue; }                 // this one is off right now
     if ((tw & 7U) == 1U) { art_star(c, x, y, 1, INK_WHITE); }
     else { art_px(c, x, y, INK_WHITE); }
   }
 }
 
-/* Candle standing on (x, base_y); flame 0 = out. Returns the flame tip y. */
+// candle standing on (x, base_y), flame 0 = out. Returns the y of the flame's tip.
 static void draw_candle(Canvas *c, int16_t x, int16_t base_y, uint32_t t, uint8_t flame, bool glow)
 {
   int16_t top = (int16_t)(base_y - 10);
@@ -295,14 +289,14 @@ static void draw_candle(Canvas *c, int16_t x, int16_t base_y, uint32_t t, uint8_
   {
     art_fill_ellipse(c, x, fy, (int16_t)(13 + (fh - 4)), (int16_t)(12 + (fh - 4)), INK_LIGHT25);
   }
-  /* stick with a spiral stripe */
+  // stick with a spiral stripe
   art_fill_rect(c, (int16_t)(x - 3), (int16_t)(top - 1), 7, 12, INK_BLACK);
   art_fill_rect(c, (int16_t)(x - 2), top, 5, 10, INK_WHITE);
   for (j = 0; j < 10; j += 3) { art_line(c, (int16_t)(x - 2), (int16_t)(top + j + 2), (int16_t)(x + 2), (int16_t)(top + j), INK_BLACK); }
-  art_px(c, x, (int16_t)(top - 1), INK_WHITE);   /* wick */
+  art_px(c, x, (int16_t)(top - 1), INK_WHITE);   // wick
   art_px(c, x, (int16_t)(top - 2), INK_WHITE);
   if (flame == 0U) { return; }
-  /* teardrop flame, flickering and swaying, with a dark heart */
+  // teardrop flame that flickers and sways, dark in the middle
   {
     int16_t s = (int16_t)((flame >= 2U) ? 2 : 1);
     int16_t cx = (int16_t)(x + sway * flame / 3);
@@ -318,11 +312,11 @@ static void draw_candle(Canvas *c, int16_t x, int16_t base_y, uint32_t t, uint8_
 
 static void draw_cake(Canvas *c, int16_t cx, int16_t base_y)
 {
-  /* black halo so the cake reads in front of the frog */
+  // black halo, otherwise the cake gets lost in front of the frog
   art_fill_rect(c, (int16_t)(cx - ART_CAKE.w / 2 - 1), (int16_t)(base_y - ART_CAKE.h + 8), (int16_t)(ART_CAKE.w + 2), (int16_t)(ART_CAKE.h - 8), INK_BLACK);
   art_pic(c, (int16_t)(cx - ART_CAKE.w / 2), (int16_t)(base_y - ART_CAKE.h + 1), &ART_CAKE, false);
 }
-#define CAKE_TOP 21   /* candle base above the cake's bottom */
+#define CAKE_TOP 21   // where the candle stands, from the bottom of the cake
 
 static void draw_balloon(Canvas *c, int16_t x, int16_t y, uint8_t wobble, uint8_t kind)
 {
@@ -330,14 +324,14 @@ static void draw_balloon(Canvas *c, int16_t x, int16_t y, uint8_t wobble, uint8_
   art_fill_ellipse(c, x, y, 6, 7, INK_BLACK);
   art_fill_ellipse(c, x, y, 5, 6, (kind & 1U) ? INK_LIGHT50 : INK_WHITE);
   art_ring_ellipse(c, x, y, 5, 6, 1, INK_WHITE);
-  art_fill_ellipse(c, (int16_t)(x - 2), (int16_t)(y - 3), 1, 1, INK_BLACK);   /* shine */
-  art_px(c, x, (int16_t)(y + 7), INK_WHITE);                                   /* knot */
+  art_fill_ellipse(c, (int16_t)(x - 2), (int16_t)(y - 3), 1, 1, INK_BLACK);   // shine
+  art_px(c, x, (int16_t)(y + 7), INK_WHITE);                                   // knot
   art_hspan(c, (int16_t)(x - 1), (int16_t)(x + 1), (int16_t)(y + 8), INK_WHITE);
   art_curve(c, x, (int16_t)(y + 9), (int16_t)(x + sx), (int16_t)(y + 14), (int16_t)(x - sx), (int16_t)(y + 20), INK_WHITE);
 }
 
-/* ------------------------------------------------------------ particles */
-/* Confetti falling from the top; settle = pieces land and lie at the bottom. */
+// particles
+// confetti from the top, with `settle` it lands and stays at the bottom
 static void draw_confetti(Canvas *c, uint32_t seed, uint32_t t, uint8_t count, bool settle)
 {
   uint8_t i;
@@ -347,7 +341,7 @@ static void draw_confetti(Canvas *c, uint32_t seed, uint32_t t, uint8_t count, b
     uint32_t start = (h >> 20) % 2600U;
     int32_t age, y;
     int16_t x;
-    uint32_t speed = 18U + ((h >> 4) & 15U);          /* px per second */
+    uint32_t speed = 18U + ((h >> 4) & 15U);          // px per second
     if (t < start) { continue; }
     age = (int32_t)(t - start);
     y = -4 + (age * (int32_t)speed) / 1000;
@@ -369,7 +363,7 @@ static void draw_confetti(Canvas *c, uint32_t seed, uint32_t t, uint8_t count, b
   }
 }
 
-/* Twinkling 4-point sparkles scattered around a box. */
+// twinkling 4-point sparkles around a box
 static void draw_sparkles(Canvas *c, uint32_t seed, uint32_t t, int16_t cx, int16_t cy, int16_t rx, int16_t ry, uint8_t count)
 {
   uint8_t i;
@@ -389,9 +383,8 @@ static void draw_sparkles(Canvas *c, uint32_t seed, uint32_t t, int16_t cx, int1
 
 typedef enum { BURST_RING = 0, BURST_STAR, BURST_HEART, BURST_DOUBLE, BURST_KINDS } BurstKind;
 
-/* One firework: rocket from (x0, bottom) up to (cx, cy) over the launch
- * time, then a burst. age_ms counts from the burst (negative = still
- * rising). */
+// One firework: a rocket from (x0, bottom) to (cx, cy), then the burst. age_ms counts
+// from the burst, so it's negative while the rocket is still going up.
 #define ROCKET_MS 650
 #define BURST_MS  1700
 static void draw_firework(Canvas *c, int16_t x0, int16_t cx, int16_t cy, int32_t age, uint8_t kind, int16_t size, uint32_t seed)
@@ -409,11 +402,11 @@ static void draw_firework(Canvas *c, int16_t x0, int16_t cx, int16_t cy, int32_t
     }
     return;
   }
-  if (age < 70) { art_fill_ellipse(c, cx, cy, 3, 3, INK_WHITE); return; }   /* flash */
+  if (age < 70) { art_fill_ellipse(c, cx, cy, 3, 3, INK_WHITE); return; }   // flash
   n = (kind == BURST_HEART) ? 20U : ((kind == BURST_DOUBLE) ? 14U : 18U);
   {
     int32_t k = art_ease_out((age * 256) / 1000);
-    int32_t droop = ((int32_t)age * age) / 90000;      /* gravity */
+    int32_t droop = ((int32_t)age * age) / 90000;      // gravity
     for (i = 0; i < n; i++)
     {
       uint8_t ang = (uint8_t)((i * 256U) / n + (seed & 15U));
@@ -422,7 +415,7 @@ static void draw_firework(Canvas *c, int16_t x0, int16_t cx, int16_t cy, int32_t
       uint32_t h = hash2(seed, i);
       if (kind == BURST_HEART)
       {
-        /* heart curve: x = 16 sin^3, y = -(13 cos - 5 cos2 - 2 cos3 - cos4) */
+        // heart: x = 16 sin^3, y = -(13 cos - 5 cos2 - 2 cos3 - cos4)
         int32_t s1 = art_sin(ang), c1 = art_sin((uint8_t)(ang + 64U));
         int32_t c2 = art_sin((uint8_t)(2U * ang + 64U)), c3 = art_sin((uint8_t)(3U * ang + 64U)), c4 = art_sin((uint8_t)(4U * ang + 64U));
         int32_t hx = (16 * s1 * s1 / 127 * s1 / 127) / 127;
@@ -438,14 +431,14 @@ static void draw_firework(Canvas *c, int16_t x0, int16_t cx, int16_t cy, int32_t
         dy = (int16_t)((art_sin((uint8_t)(ang + 64U)) * rr) / 127);
       }
       dy = (int16_t)(dy + droop);
-      /* fade: sparks wink out one by one in the last part */
+      // at the end the sparks go out one by one
       if ((age > 900) && ((int32_t)(h % 900U) < (age - 900))) { continue; }
       if ((age > 600) && (((h >> 12) + (uint32_t)age / 70U) % 5U == 0U)) { continue; }
       {
         int16_t px = (int16_t)(cx + dx), py = (int16_t)(cy + dy);
         if (age < 450)
         {
-          /* streak back towards the centre */
+          // tail pointing back to the centre
           art_line(c, px, py, (int16_t)(cx + (dx * 2) / 3), (int16_t)(cy + (dy * 2) / 3 + droop / 2), INK_WHITE);
         }
         else if (age < 900) { art_px(c, px, py, INK_WHITE); art_px(c, px, (int16_t)(py + 1), INK_WHITE); }
@@ -460,8 +453,7 @@ static void draw_firework(Canvas *c, int16_t x0, int16_t cx, int16_t cy, int32_t
   }
 }
 
-/* Fireworks scheduled every `every` ms through [from, to) of show time,
- * bursting inside the box. */
+// a firework every `every` ms in [from, to), bursting somewhere in the box
 static void draw_fireworks(Canvas *c, uint32_t seed, uint32_t t, uint32_t from, uint32_t to, uint32_t every,
                            int16_t bx0, int16_t bx1, int16_t by0, int16_t by1, int16_t size)
 {
@@ -483,22 +475,21 @@ static void draw_fireworks(Canvas *c, uint32_t seed, uint32_t t, uint32_t from, 
   }
 }
 
-/* ------------------------------------------------------------ birthday */
+// birthday
 static void frog_at(const Show *s, Canvas *c, uint32_t now, int16_t x, uint8_t num);
 
-/* Golden birthday scene. The top 16 rows of the panel glow yellow: the age
- * goes up there to be the gold, with gold fireworks beside it; below, a
- * crown floats down onto the frog, then golden rays turn behind it and gold
- * coins rain, spinning. */
+// Golden birthday. The top 16 rows are yellow, so the age goes up there to be gold, with
+// fireworks on both sides. Below it the crown floats down onto the frog, then rays turn
+// behind it and coins rain down.
 #define GOLD_FROG_X   64
-#define GOLD_CROWN_Y  35   /* the crown's band on the big frog's eyes */
+#define GOLD_CROWN_Y  35   // the band of the crown sits on the frog's eyes
 static void draw_coin(Canvas *c, int16_t x, int16_t y, uint8_t spin)
 {
   int16_t rx = (int16_t)((art_sin(spin) < 0 ? -art_sin(spin) : art_sin(spin)) * 3 / 127);
   if (rx == 0) { art_line(c, x, (int16_t)(y - 3), x, (int16_t)(y + 3), INK_WHITE); return; }
   art_fill_ellipse(c, x, y, (int16_t)(rx + 1), 4, INK_BLACK);
   art_fill_ellipse(c, x, y, rx, 3, INK_WHITE);
-  if (rx >= 2) { art_px(c, (int16_t)(x - 1), (int16_t)(y - 1), INK_BLACK); }   /* shine */
+  if (rx >= 2) { art_px(c, (int16_t)(x - 1), (int16_t)(y - 1), INK_BLACK); }   // shine
 }
 
 static void draw_golden(const Show *s, Canvas *c, uint32_t now, uint32_t ts)
@@ -511,7 +502,7 @@ static void draw_golden(const Show *s, Canvas *c, uint32_t now, uint32_t ts)
 
   if (ts >= GOLD_LAND_MS)
   {
-    /* golden light: a fan of rays above the frog, dashes streaming out */
+    // rays fanning out above the frog, as moving dashes
     uint32_t tr = ts - GOLD_LAND_MS;
     for (i = 0; i < 11U; i++)
     {
@@ -526,7 +517,7 @@ static void draw_golden(const Show *s, Canvas *c, uint32_t now, uint32_t ts)
         art_line(c, (int16_t)(GOLD_FROG_X + (sx * r0) / 127), y0, (int16_t)(GOLD_FROG_X + (sx * r1) / 127), y1, INK_WHITE);
       }
     }
-    /* gold fireworks in the yellow band, either side of the age */
+    // gold fireworks left and right of the age
     art_set_clip(0, 0, 127, YELLOW_ROWS - 1);
     draw_fireworks(c, seed ^ 0x601DU, tr, 0U, B_GOLD_MS - GOLD_LAND_MS - 1500U, 700U, 10, 30, 6, 8, 7);
     draw_fireworks(c, seed ^ 0xD106U, tr, 350U, B_GOLD_MS - GOLD_LAND_MS - 1500U, 700U, 98, 118, 6, 8, 7);
@@ -535,7 +526,7 @@ static void draw_golden(const Show *s, Canvas *c, uint32_t now, uint32_t ts)
   frog_at(s, c, now, GOLD_FROG_X, FROG_NUM_BIG);
   if (ts < GOLD_LAND_MS)
   {
-    /* the crown floats down, swaying, with a twinkle, and lands */
+    // the crown sways down with a twinkle and lands
     int32_t k = art_ease_out(prog(ts, 500, GOLD_LAND_MS));
     int16_t cy = lerp(-4, GOLD_CROWN_Y, k);
     int16_t sway = (int16_t)((art_sin((uint8_t)(ts / 4U)) * (256 - k)) / 127 / 64);
@@ -548,9 +539,9 @@ static void draw_golden(const Show *s, Canvas *c, uint32_t now, uint32_t ts)
   else
   {
     uint32_t tr = ts - GOLD_LAND_MS;
-    /* landing flash round the crown */
+    // flash around the crown when it lands
     draw_firework(c, GOLD_FROG_X, GOLD_FROG_X, (int16_t)(GOLD_CROWN_Y - 6), (int32_t)tr, BURST_STAR, 24, seed ^ 0xC0U);
-    /* gold coins raining, spinning */
+    // spinning coins
     for (i = 0; i < 12U; i++)
     {
       uint32_t h = hash2(seed ^ 0xC014U, i);
@@ -563,7 +554,7 @@ static void draw_golden(const Show *s, Canvas *c, uint32_t now, uint32_t ts)
     }
     if (tr > 6500U) { draw_firework(c, GOLD_FROG_X, GOLD_FROG_X, 30, (int32_t)tr - 6500, BURST_HEART, 30, seed ^ 0x24U); }
   }
-  /* the age, gold up top */
+  // the age, in gold at the top
   art_digits(c, 64, num_y, s->number, cell, INK_WHITE);
   if (ts > 1200U) { draw_sparkles(c, seed, now, 64, 8, 24, 7, 4); }
 }
@@ -586,7 +577,7 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
   {
     case B_CANDLE:
     {
-      /* darkness, a spark, the flame grows and flickers */
+      // dark, then a spark, and the flame grows
       uint8_t flame = (ts < 900U) ? 0U : ((ts < 1100U) ? 1U : ((ts < 1300U) ? 2U : 3U));
       if ((ts >= 700U) && (ts < 900U)) { art_star(c, CANDLE0_X, (int16_t)(CANDLE0_Y - 16), (int16_t)(1 + (ts - 700U) / 70U), INK_WHITE); }
       draw_candle(c, CANDLE0_X, CANDLE0_Y, now, flame, true);
@@ -594,14 +585,14 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
     }
     case B_BRING:
     {
-      /* the frog waddles in with the cake balanced on its head; the candle
-       * floats over and drops onto the cake; the frog lifts the cake down
-       * beside it (a little bow) and steps aside, growing to stage size */
+      // The frog waddles in with the cake on its head. The candle floats over and drops
+      // onto it. Then the frog bows a little, puts the cake down next to it and steps
+      // aside, growing to its stage size.
       const int16_t STOP_X = 58;
       int32_t walk = art_ease_out(prog(ts, 0, 3000));
       int16_t fx = lerp(-34, STOP_X, walk);
       int16_t bob = (int16_t)((ts < 3000U) ? (((ts / 220U) & 1U) ? -1 : 0) : 0);
-      int16_t head_y = (int16_t)(GROUND_Y - (52 * FROG_NUM_SMALL) / FROG_DEN + bob);   /* cake bottom on the head */
+      int16_t head_y = (int16_t)(GROUND_Y - (52 * FROG_NUM_SMALL) / FROG_DEN + bob);   // bottom of the cake, on its head
       int16_t cake_x = fx, cake_y = head_y;
       uint8_t num = FROG_NUM_SMALL;
       int32_t drop = art_ease_back(prog(ts, 2700, 3200));
@@ -609,7 +600,7 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
       int16_t candle_y;
       if (ts >= 3400U)
       {
-        /* lift down: an arc from the head to the floor on the right */
+        // from its head in an arc to the floor on the right
         int32_t k = art_ease_in_out(prog(ts, 3400, 4200));
         cake_x = lerp(STOP_X, CAKE_X, k);
         cake_y = (int16_t)(lerp(head_y, GROUND_Y, k) - (art_sin((uint8_t)(k / 2)) * 8) / 127);
@@ -625,7 +616,7 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
     }
     case B_SONG:
     {
-      /* balloons float up behind, the frog claps on the beat */
+      // balloons float up behind, the frog claps
       uint8_t i;
       for (i = 0; i < 6U; i++)
       {
@@ -644,7 +635,7 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
     }
     case B_COUNT:
     {
-      /* the age counts up in big digits, then sparkles and confetti */
+      // the age counts up in big digits, then sparkles and confetti
       int32_t k = art_ease_out(prog(ts, 300, 3300));
       uint16_t v = (uint16_t)(1 + ((int32_t)(s->number > 0U ? s->number - 1U : 0U) * k) / 256);
       int32_t k2 = art_ease_out(prog((ts > 70U) ? ts - 70U : 0U, 300, 3300));
@@ -656,7 +647,7 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
       draw_candle(c, lerp(CAKE_X, CAKE_X + 8, slide), (int16_t)(cake_base - CAKE_TOP), now, 3U, false);
       frog_at(s, c, now, lerp(FROG_X, (int16_t)(FROG_X - 14), slide), FROG_NUM_BIG);
       if (ts < 300U) { break; }
-      if ((ts >= 3300U) && (ts < 3500U)) { cell = 4; }     /* last number pops */
+      if ((ts >= 3300U) && (ts < 3500U)) { cell = 4; }     // the last number pops
       if (ts >= 3300U) { draw_sparkles(c, seed, now, 64, NUM_Y, 26, 14, 7); }
       art_digits(c, 64, (int16_t)(NUM_Y + pop), v, cell, INK_WHITE);
       if (ts >= 3300U)
@@ -668,8 +659,8 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
     }
     case B_BLOW:
     {
-      /* deep breath, a gust flies to the candle, flame bends and goes out,
-       * a curl of smoke, then a giggle with a heart */
+      // deep breath, the gust reaches the candle, the flame bends and goes out, a bit of
+      // smoke, then a giggle and a heart
       uint8_t flame = (ts < 1150U) ? 3U : ((ts < 1350U) ? 1U : 0U);
       int16_t i;
       draw_cake(c, CAKE_X + 8, cake_base);
@@ -687,7 +678,7 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
       }
       if (ts >= 1250U)
       {
-        /* smoke: a few soft puffs rising and curling */
+        // a few soft puffs of smoke curling up
         for (i = 0; i < 5; i++)
         {
           int32_t age = (int32_t)ts - 1250 - i * 180;
@@ -705,10 +696,10 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
     case B_GOLD:
       draw_golden(s, c, now, ts);
       break;
-    default: /* B_HUG */
+    default: // B_HUG
     {
-      /* the cake slides away, the number comes down, the frog hugs it, the
-       * confetti settles */
+      // the cake slides out, the number comes down, the frog hugs it and the confetti
+      // settles
       int32_t k = art_ease_in_out(prog(ts, 0, 700));
       int16_t nx = 64, ny = lerp(NUM_Y, 32, k);
       int16_t cell = (k > 128) ? 4 : 3;
@@ -724,7 +715,7 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
   }
 }
 
-/* ------------------------------------------------------------ New Year */
+// New Year
 static void draw_new_year(const Show *s, Canvas *c, uint32_t now, uint32_t t)
 {
   const ShowState *ss = cst(s);
@@ -737,13 +728,13 @@ static void draw_new_year(const Show *s, Canvas *c, uint32_t now, uint32_t t)
   {
     case N_COUNTDOWN:
     {
-      /* the last three seconds before midnight: 3, 2, 1, each number pops
-       * in big, shrinks a little and fades; before that only the sky */
-      uint32_t left = ss->scene_at[N_FIREWORKS] - t;     /* ms to midnight */
+      // the last three seconds: each number pops in big, shrinks a bit and fades. Before
+      // that there's only the sky.
+      uint32_t left = ss->scene_at[N_FIREWORKS] - t;     // ms to midnight
       if (left <= 3000U)
       {
-        uint32_t digit = (left + 999U) / 1000U;          /* 3, 2, 1 */
-        uint32_t tt = (digit * 1000U) - left;            /* ms into this digit */
+        uint32_t digit = (left + 999U) / 1000U;          // 3, 2, 1
+        uint32_t tt = (digit * 1000U) - left;            // how far into this digit, ms
         int16_t cell = (tt < 90U) ? 7 : 6;
         if (tt < 800U) { art_digits(c, 50, 40, (uint16_t)digit, cell, INK_WHITE); }
         else { art_digits(c, 50, 40, (uint16_t)digit, 6, INK_LIGHT50); }
@@ -758,7 +749,7 @@ static void draw_new_year(const Show *s, Canvas *c, uint32_t now, uint32_t t)
       break;
     case N_YEAR:
     {
-      /* one big rocket, a huge ring, and the year bursts out of it */
+      // one big rocket, a huge ring, and the year comes out of it
       int32_t age = (int32_t)ts - 1100;
       draw_fireworks(c, seed ^ 0x77U, ts, 0U, 800U, 400U, 10, 118, 6, 14, 14);
       draw_firework(c, 64, 64, NUM_Y, age, BURST_DOUBLE, 44, seed);
@@ -768,7 +759,7 @@ static void draw_new_year(const Show *s, Canvas *c, uint32_t now, uint32_t t)
         int16_t cell = (int16_t)(1 + (k * 2 + 128) / 256);
         if (cell > 3) { cell = 3; }
         if (cell < 1) { cell = 1; }
-        /* the year rises into the yellow band by the end of the scene */
+        // by the end of the scene the year is up in the yellow part
         int16_t yy = lerp(NUM_Y, 8, art_ease_in_out(prog((uint32_t)age, 3600, 5300)));
         if (age > 3600) { cell = (yy < 18) ? 2 : 3; }
         art_digits(c, 64, yy, s->number, cell, INK_WHITE);
@@ -779,8 +770,8 @@ static void draw_new_year(const Show *s, Canvas *c, uint32_t now, uint32_t t)
     }
     case N_SONG:
     {
-      /* Christmas song: the year up top, fireworks at the sides, the frog
-       * in its party hat waving a sparkler */
+      // Christmas song: the year at the top, fireworks on the sides, the frog in a party
+      // hat with a sparkler
       uint32_t song_len = ss->scene_at[N_FINALE] - ss->scene_at[N_SONG];
       draw_fireworks(c, seed ^ 0x1234U, ts, 300U, song_len, 1500U, 10, 26, 10, 30, 13);
       draw_fireworks(c, seed ^ 0x4321U, ts, 1050U, song_len, 1500U, 102, 118, 10, 30, 13);
@@ -789,9 +780,9 @@ static void draw_new_year(const Show *s, Canvas *c, uint32_t now, uint32_t t)
       frog_at(s, c, now, 64, FROG_NUM_BIG);
       break;
     }
-    default: /* N_FINALE */
+    default: // N_FINALE
     {
-      /* a last big burst: many fireworks at once, then the sparks fade */
+      // one last big burst, lots of fireworks at once, then it all fades
       uint8_t i;
       for (i = 0; i < 7U; i++)
       {

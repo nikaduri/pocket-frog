@@ -1,14 +1,11 @@
-/**
- * @file    hw_board.c
- * @brief   See hw.h. Power, input and persistence workstream.
+/*
+ * Sleeping here means real Shutdown (PWR_CR1.LPMS = 1xx). The MCU draws about 16 nA,
+ * loses RAM and registers, and only a wake-up pin gets it out: WKUP1 = PA0 = BTN1 and
+ * WKUP4 = PA2 = RV-3028 INT. Both are active low and pulled up through PWR_PUCRA with
+ * APC=1, since the board has no pull-ups for them. BTN2 (PA15) and USB detect (PA9)
+ * aren't wake-up pins, so they can't wake it.
  *
- * Sleep is real Shutdown (PWR_CR1.LPMS = 1xx): the MCU draws about 16 nA,
- * RAM and registers are lost, and the only way out is a wake-up pin:
- *   WKUP1 = PA0 = BTN1, WKUP4 = PA2 = RV-3028 INT (both active low, pulled
- *   up through PWR_PUCRA with APC=1 because the board has no pull-ups).
- * BTN2 (PA15) and USB detect (PA9) are not wake-up pins, so they cannot
- * wake the device; see app/hw/LOW_POWER.md for the current budget and how
- * to measure it.
+ * LOW_POWER.md has the current budget and how to measure it.
  */
 #include "hw.h"
 #include "board.h"
@@ -37,8 +34,8 @@ HwWake hw_boot(void)
   log_init();
 #endif
 
-  /* Sleep mode between frames: stop the flash clock while the core waits
-   * (it restarts by itself on the next fetch). SRAM stays clocked for DMA. */
+  // Stop the flash clock while the core sleeps between frames, it restarts by itself on
+  // the next fetch. SRAM keeps its clock for DMA.
   RCC->AHBSMENR &= ~RCC_AHBSMENR_FLASHSMEN;
 
   switch (w)
@@ -49,10 +46,10 @@ HwWake hw_boot(void)
     case WAKE_SHUTDOWN_RTC:  return HW_WAKE_RTC;
     case WAKE_SHUTDOWN:
     case WAKE_STANDBY_OTHER:
-      /* The wake-up flags did not survive: the pins tell. The pull-ups are
-       * on now; PA2 has no capacitor and C6 on PA0 stayed charged. The RTC
-       * holds INT low until its flag is cleared, so it wins; a BTN1 tap may
-       * already be over, which still means BTN1. */
+      /* The wake-up flags are gone, so go by the pins. The pull-ups are on by now, PA2
+       * has no capacitor and C6 on PA0 stayed charged. The RTC holds INT low until its
+       * flag is cleared, so check it first. A quick tap on BTN1 may already be over, but
+       * then it's still BTN1. */
       wait_ms(1U);
       if (rtc_int_active()) { return HW_WAKE_RTC; }
       return HW_WAKE_BTN1;
@@ -80,8 +77,8 @@ ChargerState hw_charger(void)
 
 void hw_sleep_until(uint32_t ms)
 {
-  /* Sleep mode (not Stop): TIM2 keeps playing music and SysTick keeps
-   * millis(). The core wakes on each 1 ms tick, checks, and sleeps again. */
+  // Sleep mode and not Stop, so TIM2 keeps playing music and SysTick keeps counting. The
+  // core wakes every 1 ms, checks the time and goes back to sleep.
   SCB->SCR &= ~SCB_SCR_SLEEPDEEP_Msk;
   while ((int32_t)(ms - millis()) > 0) { __WFI(); }
 }
@@ -96,6 +93,6 @@ bool hw_wait_btn1_release(uint32_t max_ms)
 void hw_shutdown(bool btn1_wake)
 {
   buzzer_off();
-  power_vdd_sw(false);   /* OLED, I2C pull-ups, buzzer supply off; I2C pins analog */
+  power_vdd_sw(false);   // cuts the OLED, I2C pull-ups and buzzer, I2C pins go analog
   power_enter_shutdown_ex(btn1_wake);
 }

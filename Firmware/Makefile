@@ -1,17 +1,17 @@
-# Birthday device bring-up firmware, STM32U031K8U6, register level.
-# Needs arm-none-eabi-gcc in PATH (the STM32CubeIDE toolchain works too).
+# Firmware for the birthday device (STM32U031K8U6), no HAL.
+# Needs arm-none-eabi-gcc in PATH, the one from STM32CubeIDE works too.
 #
 #   make            build build/bringup.elf/.hex/.bin and print the size
 #   make flash      program with STM32_Programmer_CLI over SWD (CON1)
 #   make bottom     build/bottom/bringup_bottom.hex: bottom board only (no OLED/buttons)
-#   make sleep      build/sleep/bringup_sleep.hex: full build that goes to Standby after the tests
+#   make sleep      build/sleep/bringup_sleep.hex: full build, goes to Standby after the tests
 #   make standby    build/standby/bringup_standby.hex: no tests, straight to Standby (storage)
-#   make minimal    build/minimal/bringup_minimal.hex: test/minimal.c life sign only
-#   make app        build/app/frog.hex: the application firmware (app/ + drivers)
+#   make minimal    build/minimal/bringup_minimal.hex: only test/minimal.c, to see if the board is alive
+#   make app        build/app/frog.hex: the real firmware (app/ + drivers)
 #   make flash-app  program build/app/frog.hex
 #   make settime    set the RTC to NTP time (Georgia, UTC+4) over SWD: tools/settime.py
-#   make test       build and run the host unit tests (needs a host gcc)
-#                   make test FILTER=datetime runs only tests whose name matches
+#   make test       build and run the tests on the PC (needs a normal gcc)
+#                   make test FILTER=datetime runs only the tests with that in the name
 #   make clean
 
 TARGET  ?= bringup
@@ -46,7 +46,7 @@ $(BUILD)/%.o: %.s
 	@mkdir -p $(dir $@)
 	$(CC) $(CPU) -c $< -o $@
 
-# version.c carries the git revision and the build date: rebuilt every time.
+# version.c has the git revision and build date in it, so rebuild it every time
 FW_REV := $(shell git describe --always --dirty --abbrev=7 2>/dev/null || echo unknown)
 $(BUILD)/app/version.o: CFLAGS += -DFW_GIT_REV='"$(FW_REV)"'
 $(BUILD)/app/version.o: FORCE
@@ -81,9 +81,9 @@ minimal:
 APP_SRCS := $(filter-out src/main.c src/bringup.c,$(wildcard src/*.c)) \
             $(wildcard app/*.c) $(wildcard app/hw/*.c)
 
-# UART log while awake: on by default; make app LOG=0 for production
-# (its own build folder, so switching never mixes objects).
-# SONGS=all puts every song in the Music menu, to listen to them on the board.
+# The UART log is on by default, use make app LOG=0 for production. That has its own
+# build folder so the objects don't get mixed up.
+# SONGS=all puts every song in the Music menu, to try them on the board.
 LOG ?= 1
 SONGS ?=
 APP_BUILD := $(if $(filter 0,$(LOG)),build/app_nolog,build/app)$(if $(filter all,$(SONGS)),_allsongs,)
@@ -100,8 +100,8 @@ settime:
 	$(PYTHON) tools/settime.py --map $(APP_BUILD)/frog.map
 
 # ---------------------------------------------------------------- host tests
-# Pure logic only: app/*.c (never app/hw/, never src/). Each workstream adds
-# test/host/test_<module>.c; fakes for the ports go in test/host/fake_*.c.
+# Only app/*.c, nothing from app/hw/ or src/. Tests go in test/host/test_<module>.c
+# and the fake hardware in test/host/fake_*.c.
 HOST_CC     ?= gcc
 HOST_CFLAGS := -std=c11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Iapp -Itest/host
 TEST_SRCS   := $(wildcard app/*.c) $(wildcard test/host/*.c)

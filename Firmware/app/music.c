@@ -1,9 +1,6 @@
-/**
- * @file    music.c
- * @brief   See music.h (player) and song_format.h (data).
- *
- * The sequencer keeps every time relative to start_ms, so late updates never
- * make the song drift: an update simply lands in whatever note is due now.
+/*
+ * All times are relative to start_ms, so a late update never makes the song drift. It
+ * just picks up at whatever note is due.
  */
 #include "music.h"
 #include "song_format.h"
@@ -14,13 +11,13 @@
 #define GAP_MIN_MS      8U
 #define GAP_MAX_MS      30U
 
-/* priv[] layout */
-#define P_POS           0   /* index of the next event to start */
-#define P_NEXT          1   /* ms after start when that event starts */
-#define P_OFF           2   /* ms after start when the current note goes quiet */
-#define P_HZ            3   /* current note's pitch, 0 during a rest */
-#define P_STATE         4   /* bit 0..15 sounding Hz, bit 16 note started, bit 17 click pending */
-#define P_CLICK         5   /* absolute ms when a fallback click ends */
+// what's in priv[]
+#define P_POS           0   // next event to start
+#define P_NEXT          1   // when that one starts, ms after start
+#define P_OFF           2   // when the current note goes quiet, ms after start
+#define P_HZ            3   // pitch of the current note, 0 for a rest
+#define P_STATE         4   // bits 0..15 Hz playing now, bit 16 note started, bit 17 click waiting
+#define P_CLICK         5   // when a click without hardware timing ends, absolute ms
 
 #define ST_HZ_MASK      0xFFFFUL
 #define ST_STARTED      (1UL << 16)
@@ -57,14 +54,14 @@ static uint32_t gap_ms(uint32_t note_ms)
 
 uint16_t song_midi_hz(uint8_t midi)
 {
-  /* C8..B8 (MIDI 108..119) in Hz x 16, shifted down per octave with rounding. */
+  // C8..B8 (MIDI 108..119) in Hz x 16, shifted down for the lower octaves
   static const uint32_t k_oct8_x16[12] =
   {
     66976U, 70959U, 75178U, 79649U, 84385U, 89403U,
     94719U, 100351U, 106318U, 112640U, 119338U, 126434U,
   };
   if (midi > 119U) { midi = 119U; }
-  uint32_t shift = 4U + (uint32_t)(9U - (midi / 12U));   /* MIDI 108 is octave 9 */
+  uint32_t shift = 4U + (uint32_t)(9U - (midi / 12U));   // MIDI 108 is octave 9 here
   uint32_t v = k_oct8_x16[midi % 12U];
   return (uint16_t)((v + (1UL << (shift - 1U))) >> shift);
 }
@@ -180,7 +177,7 @@ void mp_click(MusicPlayer *p, uint32_t now_ms)
   p->priv[P_CLICK]  = now_ms + CLICK_MS;
 }
 
-/* G7 . E7 . A7 . G7-: "hee hee hee", 40 ms steps, around 2.6..3.5 kHz. */
+// G7 . E7 . A7 . G7-, "hee hee hee" in 40 ms steps, about 2.6..3.5 kHz
 #define GIG(pitch, dcode) (uint8_t)(((pitch) << 3) | (dcode))
 static const uint8_t k_giggle_notes[] =
 {
@@ -194,9 +191,9 @@ void mp_giggle(MusicPlayer *p, uint32_t now_ms)
   mp_play_def(p, &k_giggle, now_ms);
 }
 
-/* Frog Run sounds, all within 1..4.5 kHz: a jump blip (G7 C8, 45 ms), a
- * ping every 100 points (E7 A7, 200 ms) and a bonk on a crash (G6 D6 C6,
- * 200 ms). Like the giggle, they never cut into a song. */
+// Frog Run sounds, all within 1..4.5 kHz: a jump blip (G7 C8, 45 ms), a ping every 100
+// points (E7 A7, 200 ms) and a bonk for a crash (G6 D6 C6, 200 ms). They don't interrupt
+// a song, same as the giggle.
 static const uint8_t k_jump_notes[]  = { GIG(8, 0), GIG(13, 1) };
 static const uint8_t k_ping_notes[]  = { GIG(5, 1), GIG(10, 2) };
 static const uint8_t k_bonk_notes[]  = { GIG(8, 1), GIG(3, 1), GIG(1, 3) };
@@ -231,7 +228,7 @@ uint32_t mp_next_event_ms(const MusicPlayer *p, uint32_t limit_ms)
   {
     return earlier(p->start_ms + p->priv[P_OFF], next);
   }
-  /* quiet: the next note's attack (rests need no update) or the song's end */
+  // silent now, so wait for the next note (rests need nothing) or the end
   uint32_t pos = p->priv[P_POS];
   uint32_t at  = p->priv[P_NEXT];
   while ((pos < d->count) && (song_ev_pitch(d->notes[pos]) == SONG_PITCH_REST))

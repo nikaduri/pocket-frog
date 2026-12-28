@@ -1,7 +1,4 @@
-/**
- * @file    gpio.h
- * @brief   Tiny register-level GPIO helpers (inline, no HAL).
- */
+// small inline GPIO helpers, straight on the registers
 #ifndef GPIO_H
 #define GPIO_H
 
@@ -26,7 +23,7 @@ static inline void gpio_opendrain(GPIO_TypeDef *p, uint32_t pin, bool od)
   if (od) { p->OTYPER |= (1UL << pin); } else { p->OTYPER &= ~(1UL << pin); }
 }
 
-/* 0 = low, 1 = medium, 2 = high, 3 = very high */
+// 0 = low, 1 = medium, 2 = high, 3 = very high
 static inline void gpio_speed(GPIO_TypeDef *p, uint32_t pin, uint32_t s)
 {
   p->OSPEEDR = (p->OSPEEDR & ~(3UL << (pin * 2U))) | ((s & 3UL) << (pin * 2U));
@@ -45,4 +42,4 @@ static inline void gpio_write(GPIO_TypeDef *p, uint32_t pin, bool v) { if (v) { 
 static inline bool gpio_read(GPIO_TypeDef *p, uint32_t pin)  { return (p->IDR & (1UL << pin)) != 0U; }
 static inline bool gpio_out_state(GPIO_TypeDef *p, uint32_t pin) { return (p->ODR & (1UL << pin)) != 0U; }
 
-#endif /* GPIO_H */
+#endif // GPIO_H

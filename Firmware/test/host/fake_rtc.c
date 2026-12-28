@@ -1,13 +1,9 @@
-/**
- * @file    fake_rtc.c
- * @brief   Simulated RV-3028. See fake_rtc.h.
- */
 #include "fake_rtc.h"
 #include <string.h>
 
 #define DAY_S 86400UL
 
-/* ------------------------------------------------------------ naive calendar */
+// naive calendar
 static int f_leap(uint32_t y) { return ((y % 4U == 0U) && (y % 100U != 0U)) || (y % 400U == 0U); }
 
 static uint32_t f_mdays(uint32_t y, uint32_t m)
@@ -42,8 +38,8 @@ void fake_rtc_date_of(uint32_t secs, DateTime *out)
   out->second = (uint8_t)(rem % 60U);
 }
 
-/* ------------------------------------------------------------ time flow */
-/* Seconds of the next alarm match strictly after f->secs, or UINT32_MAX. */
+// time passing
+// next alarm match strictly after f->secs, or UINT32_MAX
 static uint32_t next_alarm_match(const FakeRtc *f)
 {
   uint32_t day0 = f->secs / DAY_S;
@@ -96,7 +92,7 @@ void fake_rtc_advance_ms(FakeRtc *f, uint64_t ms)
 
     if ((f->phase_ms == 0U) && (ms >= 2000U))
     {
-      /* Jump over whole seconds in which nothing can happen. */
+      // skip whole seconds where nothing can happen
       uint64_t k = ms / 1000U - 1U;
       uint32_t a = next_alarm_match(f);
       if (f->timer_on && (k > (uint64_t)(f->timer_ms_left - 1U) / 1000U)) { k = (f->timer_ms_left - 1U) / 1000U; }
@@ -148,7 +144,7 @@ void fake_rtc_set_now(FakeRtc *f, const DateTime *t, uint16_t phase_ms)
   f->raw_on = false;
 }
 
-/* ------------------------------------------------------------ the port */
+// the port
 static int begin(FakeRtc *f)
 {
   f->n_calls++;
@@ -199,7 +195,7 @@ static int p_set_alarm(void *ctx, const AlarmPlan *p)
   if (begin(f) != 0) { return -1; }
   if ((p->date < 1U) || (p->date > 31U) || (p->hour > 23U) || (p->minute > 59U)) { return -4; }
   f->n_set_alarm++;
-  f->flags = (uint8_t)(f->flags & ~RTC_FLAG_AF);   /* hw_rtc / the driver clear AF first */
+  f->flags = (uint8_t)(f->flags & ~RTC_FLAG_AF);   // the driver clears AF first too
   f->alarm = *p; f->alarm_on = true; f->aie = true;
   return 0;
 }
@@ -246,7 +242,7 @@ static int p_step_on_tick(void *ctx, int32_t seconds)
   FakeRtc *f = ctx;
   if (begin(f) != 0) { return -1; }
   f->n_step++;
-  fake_rtc_advance_ms(f, (uint64_t)(1000U - f->phase_ms));   /* to the next tick */
+  fake_rtc_advance_ms(f, (uint64_t)(1000U - f->phase_ms));   // up to the next tick
   f->secs = (uint32_t)((int64_t)f->secs + seconds);
   f->phase_ms = 0U;
   return 0;

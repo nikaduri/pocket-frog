@@ -1,7 +1,6 @@
-/**
- * @file    fake_nv.h
- * @brief   Fake NvPort for host tests: a 43-byte user EEPROM and 2 bytes of
- *          user RAM, write counters and error injection.
+/*
+ * Fake NvPort for the tests: 43 bytes of user EEPROM and 2 of user RAM. Counts writes
+ * and can fail on purpose.
  */
 #ifndef FAKE_NV_H
 #define FAKE_NV_H
@@ -12,14 +11,14 @@ typedef struct
 {
   uint8_t ee[43];
   uint8_t ram[2];
-  int     ee_writes;     /* bytes written to the EEPROM */
+  int     ee_writes;     // bytes written to the EEPROM
   int     ram_writes;
-  bool    fail_ee;       /* every EEPROM access fails */
+  bool    fail_ee;       // every EEPROM access fails
   bool    fail_ram;
   NvPort  port;
 } FakeNv;
 
-/* Fresh RV-3028: EEPROM 00h, RAM 00h. */
+// like a new RV-3028, all zeros
 void fake_nv_init(FakeNv *f);
 
-#endif /* FAKE_NV_H */
+#endif // FAKE_NV_H

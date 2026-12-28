@@ -1,18 +1,15 @@
-/**
- * @file    test_music.c
- * @brief   MusicPlayer sequencer and the song catalogue.
- *
- * Set MUSIC_WAV=1 when running `make test FILTER=music` to also write every
- * song as a square-wave WAV to build/test/songs/, to listen to on the PC.
+/*
+ * Music player and the song list. With MUSIC_WAV=1 make test FILTER=music it also writes
+ * every song as a square wave to build/test/songs/, to listen to on the PC.
  */
 #include "test.h"
 #include "music.h"
 #include "song_format.h"
 #include <stdlib.h>
 
-/* ------------------------------------------------------------ fake TonePort */
+// fake TonePort
 #define MAX_EV 4096
-typedef struct { uint32_t t; uint16_t hz; } ToneEv;   /* hz 0 = silence */
+typedef struct { uint32_t t; uint16_t hz; } ToneEv;   // hz 0 is silence
 
 static struct
 {
@@ -38,16 +35,16 @@ static void fake_click(void *ctx, uint16_t hz, uint16_t ms) { (void)ctx; F.click
 static const TonePort k_port_click   = { 0, fake_tone, fake_silence, fake_click };
 static const TonePort k_port_noclick = { 0, fake_tone, fake_silence, 0 };
 
-/* Calls mp_update every ms over [from, to]. */
+// calls mp_update every ms over [from, to]
 static void run(MusicPlayer *p, uint32_t from, uint32_t to)
 {
   for (uint32_t t = from; t <= to; t++) { F.now = t; mp_update(p, t); }
 }
 
-/* ------------------------------------------------------------ a test song */
-/* 100 ms per sixteenth, pitch code 1 = MIDI 84 (C6, 1047 Hz).
- *   C6 quarter (400), eighth rest (200), E6 eighth tied to an eighth (400),
- *   G6 sixteenth (100). Total 1100 ms. */
+// a test song
+// 100 ms per sixteenth, pitch 1 = MIDI 84 (C6, 1047 Hz):
+//   C6 quarter (400), eighth rest (200), E6 eighth tied to an eighth (400),
+//   G6 sixteenth (100). 1100 ms in total.
 #define EV(pitch, dcode) (uint8_t)(((pitch) << 3) | (dcode))
 static const uint8_t k_test_notes[] = { EV(1, 3), EV(0, 1), EV(5, 1), EV(31, 1), EV(8, 0) };
 static const SongDef k_test_song = { "Test", k_test_notes, sizeof(k_test_notes), 100U, 84U, 6U };
@@ -71,14 +68,14 @@ TEST(music_sequencer_timing)
   mp_play_def(&p, &k_test_song, 0U);
   run(&p, 0U, 1300U);
 
-  /* C6 from 0, gap of 400/8 = 30 ms (capped) before the rest at 400 */
+  // C6 from 0, stops 400/8 = 30 ms (capped) before the rest at 400
   REQUIRE(F.n == 6);
   CHECK_EQ_INT(0, F.ev[0].t);    CHECK_EQ_INT(1047, F.ev[0].hz);
   CHECK_EQ_INT(370, F.ev[1].t);  CHECK_EQ_INT(0, F.ev[1].hz);
-  /* E6 tied: one attack at 600, sounds until 1000 - 30 */
+  // E6 tied: one attack at 600, plays until 1000 - 30
   CHECK_EQ_INT(600, F.ev[2].t);  CHECK_EQ_INT(1319, F.ev[2].hz);
   CHECK_EQ_INT(970, F.ev[3].t);  CHECK_EQ_INT(0, F.ev[3].hz);
-  /* G6 sixteenth: 100 ms, gap 100/8 = 12 ms */
+  // G6 sixteenth: 100 ms, gap of 100/8 = 12 ms
   CHECK_EQ_INT(1000, F.ev[4].t); CHECK_EQ_INT(1568, F.ev[4].hz);
   CHECK_EQ_INT(1088, F.ev[5].t); CHECK_EQ_INT(0, F.ev[5].hz);
   CHECK(!mp_is_playing(&p));
@@ -106,9 +103,9 @@ TEST(music_note_started_flag)
   mp_play_def(&p, &k_test_song, 0U);
   F.now = 0U;   mp_update(&p, 0U);   CHECK(mp_note_started(&p));
   F.now = 1U;   mp_update(&p, 1U);   CHECK(!mp_note_started(&p));
-  F.now = 400U; mp_update(&p, 400U); CHECK(!mp_note_started(&p));   /* a rest */
+  F.now = 400U; mp_update(&p, 400U); CHECK(!mp_note_started(&p));   // a rest
   F.now = 600U; mp_update(&p, 600U); CHECK(mp_note_started(&p));
-  F.now = 800U; mp_update(&p, 800U); CHECK(!mp_note_started(&p));   /* the tie is no new note */
+  F.now = 800U; mp_update(&p, 800U); CHECK(!mp_note_started(&p));   // a tie isn't a new note
 }
 
 TEST(music_late_update_catches_up)
@@ -118,7 +115,7 @@ TEST(music_late_update_catches_up)
   mp_init(&p, &k_port_click);
   mp_play_def(&p, &k_test_song, 0U);
   F.now = 0U;   mp_update(&p, 0U);
-  F.now = 650U; mp_update(&p, 650U);   /* a 650 ms stall: skips the rest, lands in E6 */
+  F.now = 650U; mp_update(&p, 650U);   // stuck for 650 ms: skips the rest and lands in E6
   CHECK_EQ_INT(1319, F.sounding);
   CHECK(mp_note_started(&p));
   F.now = 2000U; mp_update(&p, 2000U);
@@ -128,7 +125,7 @@ TEST(music_late_update_catches_up)
 
 TEST(music_frame_rate_updates_stay_close)
 {
-  /* Only every 33 ms, as a plain frame loop would: changes land within a frame. */
+  // only every 33 ms like a normal frame loop, so changes come within a frame
   MusicPlayer p;
   fake_reset();
   mp_init(&p, &k_port_click);
@@ -143,13 +140,13 @@ TEST(music_next_event)
   MusicPlayer p;
   fake_reset();
   mp_init(&p, &k_port_click);
-  CHECK_EQ_INT(5000, mp_next_event_ms(&p, 5000U));   /* idle: nothing pending */
+  CHECK_EQ_INT(5000, mp_next_event_ms(&p, 5000U));   // idle, nothing coming
   mp_play_def(&p, &k_test_song, 0U);
   F.now = 0U; mp_update(&p, 0U);
   CHECK_EQ_INT(370, mp_next_event_ms(&p, 1000U));
   CHECK_EQ_INT(33, mp_next_event_ms(&p, 33U));
   F.now = 370U; mp_update(&p, 370U);
-  CHECK_EQ_INT(600, mp_next_event_ms(&p, 1000U));   /* the rest needs no update at 400 */
+  CHECK_EQ_INT(600, mp_next_event_ms(&p, 1000U));   // the rest at 400 needs no update
 }
 
 TEST(music_stop_and_restart)
@@ -168,15 +165,15 @@ TEST(music_stop_and_restart)
   CHECK_EQ_INT(0, mp_beat_ms(&p));
   int n = F.n;
   run(&p, 651U, 1500U);
-  CHECK_EQ_INT(n, F.n);   /* silent after stop */
+  CHECK_EQ_INT(n, F.n);   // silent after stop
 
-  /* restart from the top */
+  // from the top again
   mp_play_def(&p, &k_test_song, 2000U);
   run(&p, 2000U, 2000U);
   CHECK_EQ_INT(1047, F.sounding);
-  CHECK_EQ_INT(600, mp_beat_ms(&p));   /* 6 sixteenths of 100 ms */
+  CHECK_EQ_INT(600, mp_beat_ms(&p));   // 6 sixteenths of 100 ms
 
-  /* play while playing restarts too */
+  // playing again while it plays also restarts
   run(&p, 2001U, 2650U);
   CHECK_EQ_INT(1319, F.sounding);
   mp_play_def(&p, &k_test_song, 2700U);
@@ -195,7 +192,7 @@ TEST(music_play_by_id)
   CHECK(mp_is_playing(&p));
   CHECK(F.sounding != 0U);
   CHECK(mp_beat_ms(&p) > 0U);
-  mp_play(&p, SONG_COUNT, 200U);   /* unknown: stops */
+  mp_play(&p, SONG_COUNT, 200U);   // unknown song: stops
   CHECK(!mp_is_playing(&p));
   CHECK_EQ_INT(0, F.sounding);
 }
@@ -210,13 +207,13 @@ TEST(music_click)
   CHECK(F.click_ms >= 1U && F.click_ms <= 3U);
   CHECK(F.click_hz >= 3000U && F.click_hz <= 5000U);
 
-  /* no click during a song */
+  // no click during a song
   mp_play_def(&p, &k_test_song, 20U);
   run(&p, 20U, 30U);
   mp_click(&p, 30U);
   CHECK_EQ_INT(1, F.clicks);
 
-  /* without hardware click: tone now, silence on the first update after 2 ms */
+  // no hardware click: tone now, silent on the first update after 2 ms
   fake_reset();
   mp_init(&p, &k_port_noclick);
   F.now = 100U; mp_click(&p, 100U);
@@ -226,14 +223,14 @@ TEST(music_click)
   F.now = 102U; mp_update(&p, 102U); CHECK_EQ_INT(0, F.sounding);
   CHECK(!mp_is_playing(&p));
 
-  /* a song started during a fallback click takes over cleanly */
+  // a song that starts during such a click takes over cleanly
   F.now = 200U; mp_click(&p, 200U);
   mp_play_def(&p, &k_test_song, 200U);
   run(&p, 200U, 300U);
   CHECK_EQ_INT(1047, F.sounding);
 }
 
-/* ------------------------------------------------------------ catalogue */
+// song list
 TEST(music_catalogue_menu)
 {
   CHECK_EQ_INT(8, song_menu_count());
@@ -246,20 +243,20 @@ TEST(music_catalogue_menu)
   CHECK_EQ_INT(SONG_SELFLESS, song_menu_at(6));
   CHECK_EQ_INT(SONG_ODE_TO_THE_METS, song_menu_at(7));
   CHECK_EQ_STR("A Place for My Head", song_title(SONG_PLACE_FOR_MY_HEAD));
-  /* 79 bars of 4/4 with the repeats written out (the last empty bar left off) */
+  // 79 bars of 4/4 with the repeats written out (without the empty last bar)
   CHECK_EQ_INT(79 * 16 * 111, song_length_ms(SONG_PLACE_FOR_MY_HEAD));
   CHECK_EQ_STR("I Wanna Be Yours", song_title(SONG_I_WANNA_BE_YOURS));
-  /* 48 bars of 4/4 (the intro twice), counted in 32nds */
+  // 48 bars of 4/4 (the intro twice), counted in 32nds
   CHECK_EQ_INT(48 * 32 * 112, song_length_ms(SONG_I_WANNA_BE_YOURS));
   CHECK_EQ_STR("21 Guns", song_title(SONG_21_GUNS));
   CHECK_EQ_STR("Selfless", song_title(SONG_SELFLESS));
   CHECK_EQ_STR("Ode to the Mets", song_title(SONG_ODE_TO_THE_METS));
-  /* whole bars only: 103 bars of 4/4; 105 bars; 116 bars of 4/4 and 9 of 12/8 */
+  // only whole bars: 103 of 4/4, then 105, then 116 of 4/4 and 9 of 12/8
   CHECK_EQ_INT(103 * 16 * 179, song_length_ms(SONG_21_GUNS));
   CHECK_EQ_INT(105 * 16 * 123, song_length_ms(SONG_SELFLESS));
   CHECK_EQ_INT((116 * 16 + 9 * 24) * 163, song_length_ms(SONG_ODE_TO_THE_METS));
   CHECK_EQ_STR("No Surprises", song_title(SONG_NO_SURPRISES));
-  /* 67 bars of 4/4 plus the two fermatas (an eighth longer each) */
+  // 67 bars of 4/4 and two fermatas, an eighth longer each
   CHECK_EQ_INT((67 * 16 + 2 + 2) * 197, song_length_ms(SONG_NO_SURPRISES));
   CHECK_EQ_STR("Best of Both Worlds", song_title(SONG_BEST_OF_BOTH));
   CHECK_EQ_STR("Lonely Day", song_title(SONG_LONELY_DAY));
@@ -278,7 +275,7 @@ TEST(music_catalogue_songs_are_sane)
     total += d->count + sizeof(SongDef);
     CHECK(d->count > 10U);
     CHECK(d->sixteenth_ms >= 50U && d->sixteenth_ms <= 300U);
-    /* 8: a song counted in 32nds (I Wanna Be Yours), one unit = a 32nd */
+    // 8 is for a song counted in 32nds (I Wanna Be Yours), the unit is a 32nd then
     CHECK(d->beat_16ths == 4U || d->beat_16ths == 6U || d->beat_16ths == 8U);
     CHECK(song_ev_pitch(d->notes[0]) != SONG_PITCH_TIE);
 
@@ -295,15 +292,15 @@ TEST(music_catalogue_songs_are_sane)
     }
     uint32_t ms = len16 * d->sixteenth_ms;
     CHECK_EQ_INT(ms, song_length_ms((SongId)i));
-    /* every song between 15 s and 6 minutes (Ode to the Mets, whole, is
-     * 5.6); the golden fanfare 4..8 s */
+    // every song is between 15 s and 6 minutes (Ode to the Mets is 5.6), the golden
+    // fanfare 4..8 s
     if (i == (int)SONG_FANFARE) { CHECK(ms >= 4000U && ms <= 8000U); }
     else
     {
       if ((ms < 15000U) || (ms > 360000U)) { printf("  %s: %u ms\n", d->title, (unsigned)ms); }
       CHECK(ms >= 15000U && ms <= 360000U);
     }
-    /* the buzzer is resonant at 4 kHz: stay in 1..4.5 kHz */
+    // the buzzer is loudest at 4 kHz, so stay in 1..4.5 kHz
     if ((lo < 1000U) || (hi > 4500U)) { printf("  %s: %u..%u Hz\n", d->title, lo, hi); }
     CHECK(lo >= 1000U);
     CHECK(hi <= 4500U);
@@ -341,18 +338,18 @@ TEST(music_xmas_pick_never_repeats)
       seen |= 1UL << pick;
     }
   }
-  CHECK_EQ_INT((1UL << n) - 1UL, seen);   /* every song comes up */
-  /* special values of random */
+  CHECK_EQ_INT((1UL << n) - 1UL, seen);   // every song comes up at some point
+  // edge cases of random
   for (uint8_t last = 0U; last < n; last++)
   {
     CHECK(song_xmas_pick(last, 0U) != last);
     CHECK(song_xmas_pick(last, 0xFFFFFFFFU) != last);
   }
-  /* no previous song (out of range): anything goes, still in range */
+  // no last song (out of range): any song will do
   CHECK(song_xmas_pick(0xFFU, 7U) < n);
 }
 
-/* ------------------------------------------------------------ WAV export */
+// WAV export
 static void wav_u32(FILE *f, uint32_t v) { for (int i = 0; i < 4; i++) { fputc((int)((v >> (8 * i)) & 0xFFU), f); } }
 static void wav_u16(FILE *f, uint16_t v) { fputc(v & 0xFF, f); fputc(v >> 8, f); }
 
@@ -402,7 +399,7 @@ TEST(music_export_wav)
   }
 }
 
-/* ------------------------------------------------------------ the frog's giggle */
+// the frog's giggle
 TEST(music_giggle_is_a_short_high_chirp)
 {
   MusicPlayer p;
@@ -421,11 +418,11 @@ TEST(music_giggle_is_a_short_high_chirp)
     {
       notes++;
       last_on = F.ev[i].t;
-      CHECK(F.ev[i].hz >= 1000U && F.ev[i].hz <= 4500U);  /* where the buzzer is loud */
+      CHECK(F.ev[i].hz >= 1000U && F.ev[i].hz <= 4500U);  // where the buzzer is loud
     }
   }
   CHECK(notes >= 3);
-  CHECK(last_on < 600U);                                /* short: under 0.6 s */
+  CHECK(last_on < 600U);                                // short, under 0.6 s
 }
 
 TEST(music_giggle_never_interrupts_a_song)
@@ -438,5 +435,5 @@ TEST(music_giggle_never_interrupts_a_song)
   mp_giggle(&p, 50U);
   CHECK_EQ_INT(SONG_LONELY_DAY, p.song);
   CHECK(mp_is_playing(&p));
-  CHECK(mp_elapsed_ms(&p, 60U) == 60U);                  /* still the song, from its start */
+  CHECK(mp_elapsed_ms(&p, 60U) == 60U);                  // still the song, from its start
 }

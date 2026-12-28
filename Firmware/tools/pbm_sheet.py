@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Contact sheet of the host-test frame dumps (needs Pillow).
+"""Puts the frames dumped by the tests on one sheet (needs Pillow).
 
     make test && python tools/pbm_sheet.py build/screens.png [pattern]
 
-pattern defaults to build/test/ui_*.pbm. Pixels are drawn like the two-colour
-panel (rows 0..15 yellow, the rest blue, a dark gap between), 3x, with each
-file's name above it.
+The pattern is build/test/ui_*.pbm by default. Everything is drawn 3x like on
+the real panel (rows 0..15 yellow, the rest blue, a dark gap in between) with
+the file name above it.
 """
 import glob
 import os
@@ -35,7 +35,7 @@ def main():
         x = 16 + (i % cols) * (128 * s + 16)
         y = 16 + (i // cols) * (64 * s + 34)
         sheet.paste(load(p).resize((128 * s, 64 * s), Image.NEAREST), (x, y + 18))
-        d.line((x, y + 18 + 16 * s, x + 128 * s - 1, y + 18 + 16 * s), fill=(0, 0, 0))   # the panel's gap
+        d.line((x, y + 18 + 16 * s, x + 128 * s - 1, y + 18 + 16 * s), fill=(0, 0, 0))   # gap in the panel
         d.text((x, y + 2), os.path.basename(p)[:-4], fill=(230, 230, 230))
     sheet.save(out)
     print(out, len(files), "frames")

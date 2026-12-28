@@ -1,9 +1,7 @@
-/**
- * @file    hw_tone.c
- * @brief   TonePort on the buzzer driver (TIM2_CH4 PWM on PA3, src/buzzer.c;
- *          hw_boot calls buzzer_init). The UI click is a hardware-timed
- *          burst, so it lasts 2 ms whatever the frame loop does.
- *          VDD_SW must be on (hw_rails_on).
+/*
+ * TonePort on top of src/buzzer.c (TIM2_CH4 PWM on PA3, hw_boot calls buzzer_init). The
+ * UI click is timed by the hardware, so it's always 2 ms no matter what the frame loop
+ * is doing. Needs VDD_SW on (hw_rails_on).
  */
 #include "hw.h"
 #include "buzzer.h"

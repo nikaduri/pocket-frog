@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Reference encoder for the GFX_BMP_RLE bitmap format of app/gfx.h.
+"""Packs bitmaps into the GFX_BMP_RLE format from app/gfx.h.
 
     from gfx_rle import pack_rows, rle_encode
     plain = pack_rows(pixels, w, h)    # pixels[y][x] truthy = set
     stream = rle_encode(plain)
 
-Packet header n: n & 0x80 -> next byte repeated (n & 0x7F) + 1 times;
-otherwise n + 1 literal bytes follow. Runs and literals are 1..128 long.
+Each packet starts with a byte n. If n & 0x80 the next byte is repeated
+(n & 0x7F) + 1 times, otherwise n + 1 plain bytes follow. Both are 1..128 long.
 """
 
 
 def pack_rows(pixels, w, h):
-    """Row-major, MSB first, rows padded to whole bytes."""
+    """Row by row, MSB first, rows padded to whole bytes."""
     out = bytearray()
     for y in range(h):
         for bx in range(0, w, 8):

@@ -1,13 +1,8 @@
-/**
- * @file    buttons.c
- * @brief   See buttons.h.
- */
 #include "buttons.h"
 #include "config.h"
 #include <string.h>
 
-/* Debounces one button. Returns +1 on a confirmed press, -1 on a confirmed
- * release, 0 otherwise. */
+// debounces one button: +1 for a press, -1 for a release, 0 for nothing
 static int debounce(ButtonDebounce *d, bool raw, uint32_t now)
 {
   if (raw == d->stable) { d->changing = false; return 0; }
@@ -47,7 +42,7 @@ ButtonEvent buttons_update(Buttons *b, bool btn1_down, bool btn2_down, uint32_t 
   if (e1 > 0) { b->priv.b1_long_fired = false; }
   if (e2 > 0) { b->priv.b2_long_fired = false; }
 
-  /* Levels as gestures see them: the wake press does not count. */
+  // levels for the gestures, without the press that woke us
   d1 = b->priv.b1.stable && !b->priv.b1_ignore;
   d2 = b->priv.b2.stable;
 
@@ -55,7 +50,7 @@ ButtonEvent buttons_update(Buttons *b, bool btn1_down, bool btn2_down, uint32_t 
   {
     if (!b->priv.combo || (e1 > 0) || (e2 > 0))
     {
-      /* both down from now: restart the secret timer from the later press */
+      // both are down now, count the secret from the later press
       uint32_t t1 = b->priv.b1.down_ms, t2 = b->priv.b2.down_ms;
       b->priv.both_ms = ((int32_t)(t1 - t2) > 0) ? t1 : t2;
       b->priv.combo = true;
@@ -67,7 +62,7 @@ ButtonEvent buttons_update(Buttons *b, bool btn1_down, bool btn2_down, uint32_t 
     }
   }
 
-  /* BTN1 */
+  // BTN1
   if (e1 < 0)
   {
     if (b->priv.b1_ignore)                              { b->priv.b1_ignore = false; }
@@ -80,8 +75,8 @@ ButtonEvent buttons_update(Buttons *b, bool btn1_down, bool btn2_down, uint32_t 
     push(b, &out, BTN_BACK);
   }
 
-  /* BTN2: same shape as BTN1, long = HOME. A BTN2 that is already long when
-   * BTN1 joins has sent HOME; the 10 s secret still works from there. */
+  // BTN2 works the same, long = HOME. If BTN2 was already held long enough before BTN1
+  // joined, HOME has gone out, but the 10 s secret still works.
   if (e2 < 0)
   {
     if (!b->priv.combo && !b->priv.b2_long_fired) { push(b, &out, BTN_OK); }
@@ -93,7 +88,7 @@ ButtonEvent buttons_update(Buttons *b, bool btn1_down, bool btn2_down, uint32_t 
     push(b, &out, BTN_HOME);
   }
 
-  /* The combo ends when both are up. */
+  // the combo is over when both are up
   if (b->priv.combo && !b->priv.b1.stable && !b->priv.b2.stable)
   {
     b->priv.combo = false;

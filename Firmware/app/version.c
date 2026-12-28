@@ -1,7 +1,3 @@
-/**
- * @file    version.c
- * @brief   See version.h.
- */
 #include "version.h"
 
 #define FW_VERSION "1.0.0"

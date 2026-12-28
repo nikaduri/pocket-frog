@@ -1,14 +1,11 @@
-/**
- * @file    i2c.c
- * @brief   See i2c.h. Polling driver, transfers of at most 255 bytes.
- */
+// Polling, up to 255 bytes per transfer.
 #include "i2c.h"
 #include "board.h"
 #include "gpio.h"
 #include "sys.h"
 
-/* 100 kHz with I2CCLK = PCLK = 16 MHz: PRESC=0, SCLDEL=5, SDADEL=0,
- * SCLH=0x3D, SCLL=0x58 (about 5.6 us low / 3.9 us high + sync). */
+// 100 kHz from a 16 MHz I2CCLK: PRESC=0, SCLDEL=5, SDADEL=0, SCLH=0x3D, SCLL=0x58, so
+// about 5.6 us low and 3.9 us high plus sync
 #define I2C_TIMINGR_100K  0x00503D58UL
 #define I2C_TIMEOUT_MS    10U
 
@@ -17,12 +14,12 @@ void i2c_init(void)
   RCC->IOPENR  |= RCC_IOPENR_GPIOBEN;
   RCC->APBENR1 |= RCC_APBENR1_I2C1EN;
 
-  I2C1->CR1 = 0U;   /* PE=0 also resets the I2C state machine */
+  I2C1->CR1 = 0U;   // PE=0 also resets the I2C state machine
 
   for (uint32_t pin = I2C_SCL_PIN; pin <= I2C_SDA_PIN; pin++)
   {
     gpio_opendrain(GPIOB, pin, true);
-    gpio_pull(GPIOB, pin, GPIO_NOPULL);   /* external 4.7k to VDD_SW */
+    gpio_pull(GPIOB, pin, GPIO_NOPULL);   // the board has 4.7k to VDD_SW
     gpio_speed(GPIOB, pin, 0U);
     gpio_af(GPIOB, pin, AF_I2C1_PB67);
   }
@@ -39,7 +36,7 @@ void i2c_deinit(void)
   RCC->APBENR1 &= ~RCC_APBENR1_I2C1EN;
 }
 
-/* Waits until (ISR & flag) != 0. Returns error on NACK, bus error or timeout. */
+// waits for a flag in ISR, returns an error on NACK, bus error or timeout
 static int wait_flag(uint32_t flag)
 {
   uint32_t t0 = millis();
@@ -53,7 +50,8 @@ static int wait_flag(uint32_t flag)
   }
 }
 
-/* Ends a failed transfer: STOP if needed, clear flags, reset on hard errors. */
+// cleans up after a failed transfer: STOP if needed, clear the flags, reset if it was
+// bad
 static int finish(int err)
 {
   uint32_t t0 = millis();
@@ -96,7 +94,7 @@ bool i2c_probe(uint8_t addr7)
 int i2c_mem_write(uint8_t addr7, uint8_t reg, const uint8_t *data, uint8_t len)
 {
   int err;
-  if (len == 255U) { return I2C_ERR_BUS; }   /* reg + data must fit NBYTES */
+  if (len == 255U) { return I2C_ERR_BUS; }   // register + data have to fit in NBYTES
   start(addr7, (uint8_t)(len + 1U), false, true);
   err = wait_flag(I2C_ISR_TXIS);
   if (err == I2C_OK) { I2C1->TXDR = reg; }
@@ -118,7 +116,7 @@ int i2c_mem_read(uint8_t addr7, uint8_t reg, uint8_t *data, uint8_t len)
   if (err == I2C_OK) { I2C1->TXDR = reg; err = wait_flag(I2C_ISR_TC); }
   if (err == I2C_OK)
   {
-    start(addr7, len, true, true);   /* repeated START */
+    start(addr7, len, true, true);   // repeated START
     for (uint8_t i = 0U; (err == I2C_OK) && (i < len); i++)
     {
       err = wait_flag(I2C_ISR_RXNE);

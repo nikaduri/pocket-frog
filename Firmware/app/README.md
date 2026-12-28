@@ -39,14 +39,14 @@ with the other settings.
   private state in the struct's `priv` fields or in the `.c` file. No dynamic memory.
 * **Low power:** the device lives in Shutdown. Awake, the loop sleeps (WFI) between frames.
   Never busy-wait for long, never leave VDD_SW, the ADC or a timer on when not needed.
-* **Headers are the contract between workstreams.** Change another workstream's header only
-  together with its owner (say so in your thread). Adding functions to your own header is fine.
+* **Modules only know each other through their headers.** When a header changes, check
+  everything that includes it.
 * **Budgets** (64 KB flash, 12 KB RAM; drivers and skeleton use about 5 KB flash and 3.5 KB RAM):
   songs 6 KB, frog and show art 20 KB, fonts and UI 8 KB, everything else 10 KB, 10 KB spare.
 
-## Modules and owners
+## Modules
 
-| Module | Files | Workstream |
+| Module | Files | Area |
 |---|---|---|
 | DateTime, calendar, Clock, settime | `datetime.*`, `calendar.*`, `clock.*`, `settime.*`, `hw/hw_rtc.c`, `tools/settime.py` | RTC and calendar |
 | BatteryGauge | `battery.*` | Battery |

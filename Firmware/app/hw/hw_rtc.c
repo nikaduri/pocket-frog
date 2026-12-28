@@ -1,20 +1,16 @@
-/**
- * @file    hw_rtc.c
- * @brief   RtcPort on the RV-3028 (src/rv3028.c), and the settime mailbox.
- *          Every port function must be called with VDD_SW on (the I2C
- *          pull-ups hang on it; hw_rails_on() also re-inits I2C1).
- *
- * Owner: RTC and calendar workstream.
+/*
+ * RtcPort on top of src/rv3028.c, and the settime mailbox. VDD_SW has to be on for all
+ * of it because of the I2C pull-ups (hw_rails_on() also re-inits I2C1).
  */
 #include "hw.h"
 #include "rv3028.h"
 #include "sys.h"
 
-#define TICK_WAIT_MS 1100U   /* step_on_tick: longest wait for the next second */
+#define TICK_WAIT_MS 1100U   // longest step_on_tick waits for the next second
 
-#define RTC_BAD_FIELD 0xFFU   /* makes dt_is_valid() fail for garbage BCD */
+#define RTC_BAD_FIELD 0xFFU   // garbage BCD becomes this, so dt_is_valid() fails
 
-/* A field read from the chip: masked, and checked to be real BCD. */
+// one field from the chip, masked and checked to be real BCD
 static uint8_t field(uint8_t raw, uint8_t mask)
 {
   uint8_t v = (uint8_t)(raw & mask);
@@ -26,7 +22,7 @@ static int get_time(void *ctx, DateTime *t)
   uint8_t r[7];
   int st;
   (void)ctx;
-  /* One burst read: the RV-3028 latches the time registers for it. */
+  // one burst, the RV-3028 latches the time for it
   st = RV3028_Read(RV3028_REG_SECONDS, r, sizeof(r));
   if (st != 0) { return st; }
   t->second = field(r[0], 0x7FU);
@@ -38,7 +34,7 @@ static int get_time(void *ctx, DateTime *t)
   return 0;
 }
 
-/* Seconds to Year in one burst (the chip blocks its counters for it). */
+// seconds to year in one burst, the chip holds its counters meanwhile
 static int write_time(const DateTime *t)
 {
   uint8_t r[7];
@@ -58,22 +54,21 @@ static int set_time(void *ctx, const DateTime *t)
   int st;
   (void)ctx;
   if (!dt_is_valid(t)) { return -4; }
-  /* 24 h mode first (one register, no EEPROM), so the hours are read right. */
+  // 24 h mode first (one register, no EEPROM) so the hours come out right
   st = RV3028_UpdateBits(RV3028_REG_CTRL2, RV3028_CTRL2_12_24, 0x00U);
   if (st != 0) { return st; }
-  /* Writing the Seconds register also resets the 1 Hz prescaler. The time
-   * goes in first: the EEPROM update below can take ~100 ms (first run
-   * only), which must not make the clock late. */
+  // Writing the seconds also resets the 1 Hz prescaler. Write the time first, because
+  // the EEPROM update below can take ~100 ms (only the first time) and would make the
+  // clock late.
   st = write_time(t);
   if (st != 0) { return st; }
-  /* Coin cell switch-over and CLKOUT off (EEPROM only if it differs). */
+  // coin cell switchover and CLKOUT off, only touches the EEPROM if it differs
   return RV3028_ConfigureBackup(&ee_written);
 }
 
-/* Drift trim: poll the time (one burst read is under 1 ms at 100 kHz)
- * until the seconds change, then write the stepped time right away. The
- * write restarts the prescaler, so the new second starts the ~2 ms the
- * read and write take late, instead of up to a whole second. */
+// Drift trim: read the time over and over (under 1 ms each at 100 kHz) until the second
+// changes, then write the new time right away. The write restarts the prescaler, so this
+// way we're only off by the ~2 ms it takes and not up to a whole second.
 static int step_on_tick(void *ctx, int32_t seconds)
 {
   DateTime t0, t;
@@ -97,16 +92,16 @@ static int get_flags(void *ctx, uint8_t *f)
   (void)ctx;
   st = RV3028_ReadReg(RV3028_REG_STATUS, &s);
   if (st != 0) { return st; }
-  *f = (uint8_t)(s & 0x3FU);       /* RTC_FLAG_* use the chip's bit positions */
+  *f = (uint8_t)(s & 0x3FU);       // RTC_FLAG_* are the same bits as on the chip
   return 0;
 }
 
 static int clear_flags(void *ctx, uint8_t f)
 {
   (void)ctx;
-  /* Flags clear on a written 0 and ignore a written 1, so one plain write
-   * clears exactly these and cannot lose a flag that sets meanwhile (a
-   * read-modify-write could). EEbusy and CLKF: written 1 / read-only. */
+  // Writing 0 clears a flag and writing 1 does nothing, so one write clears just these.
+  // Read-modify-write could lose a flag that gets set in between. EEbusy and CLKF:
+  // written as 1 / read-only.
   return RV3028_WriteReg(RV3028_REG_STATUS, (uint8_t)~(f & 0x3FU));
 }
 
@@ -114,7 +109,7 @@ static int set_alarm(void *ctx, const AlarmPlan *p)
 {
   (void)ctx;
   if ((p->date < 1U) || (p->date > 31U) || (p->hour > 23U) || (p->minute > 59U)) { return -4; }
-  return RV3028_SetDateAlarm(p->date, p->hour, p->minute);   /* AIE off, AF cleared, armed, AIE on */
+  return RV3028_SetDateAlarm(p->date, p->hour, p->minute);   // AIE off, clear AF, set the alarm, AIE on
 }
 
 static int disable_alarm(void *ctx)            { (void)ctx; return RV3028_DisableAlarm(); }
@@ -125,11 +120,10 @@ static const RtcPort s_port = { 0, get_time, set_time, get_flags, clear_flags,
                                 set_alarm, disable_alarm, start_countdown, stop_countdown,
                                 step_on_tick };
 
-/* The settime mailbox, written over SWD by tools/settime.py. It lives in
- * .noinit, which the linker script puts first in RAM (0x20000000), so the
- * startup code never clears it; the tool reads its address from the .map
- * file (symbol g_settime_mailbox). Garbage after power-up is harmless:
- * settime_take() only accepts a request with the magic and a good check. */
+/* The settime mailbox, tools/settime.py writes it over SWD. It's in .noinit, which the
+ * linker script puts first in RAM (0x20000000), so the startup code doesn't clear it.
+ * The tool finds it in the .map file as g_settime_mailbox. After power-up it's full of
+ * garbage, but settime_take() only takes a request with the right magic and check. */
 __attribute__((section(".noinit"), used)) SetTimeMailbox g_settime_mailbox;
 
 const RtcPort  *hw_rtc_port(void)         { return &s_port; }

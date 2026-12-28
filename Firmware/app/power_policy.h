@@ -1,24 +1,21 @@
-/**
- * @file    power_policy.h
- * @brief   PowerPolicy "class": when to sleep, dim, or shut down for good.
+/*
+ * Decides when to sleep, dim the screen, or shut down for good.
  *
- * Owner: power, input and persistence workstream. Pure logic.
+ *   - Idle means no button activity. The timeout is CFG_IDLE_SLEEP_MS, or
+ *     CFG_IDLE_SLEEP_LOW_MS on a low battery.
+ *   - Nothing times out while busy (song, show, clock fix). The idle time
+ *     starts from zero afterwards, so a show isn't followed by an instant
+ *     goodnight.
+ *   - On USB it never sleeps. After CFG_CHARGE_SCREEN_MS idle it asks for the
+ *     dim charging screen.
+ *   - Empty and no USB: shut down right away, busy or not. The UI plays the
+ *     "please charge" animation first.
  *
- * Rules (UI/UX doc, Going to sleep + Battery):
- *   - Idle = no button activity. Timeout CFG_IDLE_SLEEP_MS, or
- *     CFG_IDLE_SLEEP_LOW_MS when the battery is BATT_LOW.
- *   - Never times out while `busy` (song, show, clock fix screen); the idle
- *     time starts again when busy ends, so a show is followed by a full
- *     timeout, not an instant goodnight.
- *   - On USB (CHARGING/FULL) never sleeps; after CFG_CHARGE_SCREEN_MS idle
- *     it asks for the dim charging screen instead.
- *   - BATT_EMPTY and no USB: shut down at once (after the "please charge"
- *     animation the UI plays), busy or not.
- * pp_update() returns each non-PP_STAY action ONCE per idle stretch (an
- * edge, not a level); pp_activity() starts a new stretch. Plugging or
- * unplugging USB starts one too (someone is handling the frog, and an
- * unplug off the charging screen must still be followed by a goodnight).
- * If the UI could not take an action, pp_refused() lets it come again.
+ * pp_update() returns each action other than PP_STAY just once per idle stretch.
+ * pp_activity() starts a new stretch, and so does plugging or unplugging USB: someone is
+ * holding the frog then, and after an unplug on the charging screen there still has to
+ * be a goodnight. If the UI couldn't do what was asked, pp_refused() makes it come
+ * again.
  */
 #ifndef APP_POWER_POLICY_H
 #define APP_POWER_POLICY_H
@@ -30,9 +27,9 @@
 typedef enum
 {
   PP_STAY = 0,
-  PP_CHARGE_SCREEN,   /* switch to the dim charging screen */
-  PP_GOODNIGHT,       /* play the yawn, then Shutdown (a press cancels) */
-  PP_EMPTY_SHUTDOWN,  /* battery empty: "please charge", then Shutdown */
+  PP_CHARGE_SCREEN,   // go to the dim charging screen
+  PP_GOODNIGHT,       // yawn, then Shutdown (a press cancels it)
+  PP_EMPTY_SHUTDOWN,  // battery empty: "please charge", then Shutdown
 } PowerAction;
 
 typedef struct
@@ -41,14 +38,14 @@ typedef struct
   bool     charge_screen_sent;
   bool     goodnight_sent;
   bool     empty_sent;
-  bool     usb_known;          /* usb holds the last state seen */
+  bool     usb_known;          // usb below is a real value we've seen
   bool     usb;
 } PowerPolicy;
 
 void        pp_init(PowerPolicy *p, uint32_t now_ms);
-void        pp_activity(PowerPolicy *p, uint32_t now_ms);   /* any press */
+void        pp_activity(PowerPolicy *p, uint32_t now_ms);   // any press
 uint32_t    pp_timeout_ms(BattState s);
 PowerAction pp_update(PowerPolicy *p, uint32_t now_ms, BattState s, bool busy);
-void        pp_refused(PowerPolicy *p, PowerAction a);       /* UI did not act on it */
+void        pp_refused(PowerPolicy *p, PowerAction a);       // the UI didn't do it
 
-#endif /* APP_POWER_POLICY_H */
+#endif // APP_POWER_POLICY_H

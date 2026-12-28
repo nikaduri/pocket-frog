@@ -1,83 +1,79 @@
-/**
- * @file    frog.c
- * @brief   See frog.h.
+/*
+ * Every frame comes from a FrogPose: where the body is, how squashed it is, which eyes
+ * and mouth, where the hands are, what effects are around it. frog_pose() works that out
+ * from just the action and the time, so any frame of any action can be drawn on its own,
+ * which is what the tests do.
  *
- * Every frame is drawn from a FrogPose, a small set of numbers (where the
- * body is, how squashed, which eyes, which mouth, where the hands are, which
- * little effects float around). frog_pose() works the pose out from the
- * action and the time alone, so drawing is a pure function and any frame of
- * any action can be checked or dumped in the host tests.
- *
- * The frog is designed at full size in "local" units: x = 0 is its middle,
- * y = 0 is the ground (y grows down, so the frog lives at negative y). A Pen
- * maps local units to the screen at any size.
+ * The frog is designed at full size in "local" units: x = 0 is its middle and y = 0 the
+ * ground. y grows downwards, so the frog is at negative y. A Pen turns local units into
+ * screen pixels at any size.
  */
 #include "frog.h"
 #include "art.h"
 #include "rng.h"
 #include <string.h>
 
-/* ------------------------------------------------------------ pose */
+// pose
 typedef enum { EYE_OPEN = 0, EYE_HALF, EYE_CLOSED, EYE_HAPPY, EYE_WIDE, EYE_SAD, EYE_SQUINT, EYE_WINK, EYE_DIZZY } EyeKind;
 typedef enum { MOUTH_SMILE = 0, MOUTH_CAT, MOUTH_GRIN, MOUTH_YAWN, MOUTH_O, MOUTH_FROWN, MOUTH_WAVY, MOUTH_CHEW, MOUTH_BLEP } MouthKind;
 typedef enum { ARM_REST = 0, ARM_UP, ARM_WAVE, ARM_CLAP, ARM_EARS, ARM_HUG, ARM_HOLD, ARM_HIP, ARM_CHEEK } ArmKind;
 
 typedef struct
 {
-  int16_t dx, dy;          /* whole frog */
-  int8_t  sq;              /* + squash (wider, lower), - stretch */
-  int8_t  hx, hy;          /* head offset from the body */
+  int16_t dx, dy;          // the whole frog
+  int8_t  sq;              // + is squashed (wider, lower), - is stretched
+  int8_t  hx, hy;          // head relative to the body
   uint8_t eyes;
-  int8_t  lx, ly;          /* pupils look offset */
+  int8_t  lx, ly;          // where the pupils look
   uint8_t mouth;
-  uint8_t mouth_size;      /* yawn / O size 0..4 */
+  uint8_t mouth_size;      // for the yawn and the O, 0..4
   bool    blush;
-  bool    puff;            /* cheeks puffed (blowing) */
-  uint8_t arm[2];          /* 0 = frog's right (screen left), 1 = left */
-  int8_t  arm_phase[2];    /* wave / clap motion -8..8 */
-  /* effects, 0 = off, else progress 1..255 */
+  bool    puff;            // cheeks puffed up, for blowing
+  uint8_t arm[2];          // 0 = the frog's right (left on screen), 1 = its left
+  int8_t  arm_phase[2];    // wave and clap movement, -8..8
+  // effects, 0 is off, otherwise progress 1..255
   uint8_t heart;
-  uint8_t hearts;          /* how many hearts float up (0 = 1) */
-  uint8_t stars;           /* dizzy stars circling the head, phase */
-  uint8_t twinkle;         /* a sparkle by the eye (wink) */
+  uint8_t hearts;          // how many hearts float up (0 means 1)
+  uint8_t stars;           // phase of the dizzy stars around the head
+  uint8_t twinkle;         // sparkle by the eye when it winks
   uint8_t zzz;
   uint8_t sweat;
   uint8_t tear;
-  uint8_t bubble;          /* sleeping nose bubble size 0..6 */
-  uint8_t notes;           /* tiny music notes (dance) */
+  uint8_t bubble;          // snot bubble while sleeping, size 0..6
+  uint8_t notes;           // little music notes for the dance
   bool    sparkler;
   uint32_t sparkle_seed;
-  /* fly and tongue (catching a fly) */
+  // catching the fly
   bool    fly;
   int16_t fly_x, fly_y;
-  uint8_t tongue;          /* 0..255 of the way to the fly */
+  uint8_t tongue;          // how far the tongue is to the fly, 0..255
 } FrogPose;
 
-/* ------------------------------------------------------------ priv use */
-#define P_MOVE        0   /* current idle move | last move << 8 */
+// what's in priv[]
+#define P_MOVE        0   // current idle move | last one << 8
 #define P_MOVE_START  1
-#define P_BLINK_AT    2   /* next blink, ms */
-#define P_BEAT        3   /* beat ms */
-#define P_BEAT_ANCHOR 4   /* time of the last note that started on a beat */
+#define P_BLINK_AT    2   // when to blink next, ms
+#define P_BEAT        3   // length of a beat, ms
+#define P_BEAT_ANCHOR 4   // when the last note on a beat started
 #define P_FLAGS       5
 #define P_MOVE_SEED   6
-#define P_BOOP        7   /* boop variant | last variant << 8 */
+#define P_BOOP        7   // current boop reaction | last one << 8
 
 #define F_SFX_GIGGLE  0x01U
-#define F_RETURNED    0x02U   /* a one-shot ended and the frog went back to idle */
+#define F_RETURNED    0x02U   // a one-shot is over and the frog is idling again
 
-/* ------------------------------------------------------------ idle moves */
+// idle moves
 typedef enum
 {
   MOVE_BREATHE = 0, MOVE_LOOK, MOVE_FLY, MOVE_HOP, MOVE_DANCE, MOVE_WIGGLE,
   MOVE_HELLO, MOVE_SNEEZE, MOVE_BLEP, MOVE_SING,
-  MOVE_YAWN, MOVE_HEART, MOVE_NAP,   /* rare */
+  MOVE_YAWN, MOVE_HEART, MOVE_NAP,   // rare
   MOVE_COUNT
 } IdleMove;
 
 static const uint16_t k_move_ms[MOVE_COUNT] = { 2600, 3200, 3400, 1500, 2600, 1600, 2200, 2200, 1800, 2800, 2200, 2400, 4200 };
 
-/* Boop reactions, picked at random, never the same twice in a row. */
+// boop reactions, picked at random but never twice in a row
 enum { BOOP_GIGGLE = 0, BOOP_BLEP, BOOP_WINK, BOOP_DIZZY, BOOP_SHY, BOOP_HEARTS, BOOP_LAUGH, BOOP_SURPRISE, BOOP_COUNT };
 
 static const uint16_t k_action_ms[FROG_ACT_COUNT] =
@@ -95,16 +91,16 @@ uint32_t frog_action_ms(FrogAction a)
   return ((unsigned)a < (unsigned)FROG_ACT_COUNT) ? k_action_ms[a] : 0U;
 }
 
-/* One-shots that hand back to the idle life when they end. */
+// one-shots that go back to idle by themselves
 static bool returns_to_idle(FrogAction a)
 {
   return (a == FROG_ACT_WAKE) || (a == FROG_ACT_BOOP) || (a == FROG_ACT_STARTLED) || (a == FROG_ACT_BOW);
 }
 
-/* ------------------------------------------------------------ helpers */
+// helpers
 static int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return (v < lo) ? lo : ((v > hi) ? hi : v); }
 
-/* 0..256 progress of t through [a, b). */
+// progress of t through [a, b), 0..256
 static int32_t prog(uint32_t t, uint32_t a, uint32_t b)
 {
   if (t <= a) { return 0; }
@@ -112,13 +108,13 @@ static int32_t prog(uint32_t t, uint32_t a, uint32_t b)
   return (int32_t)(((t - a) * 256U) / (b - a));
 }
 
-/* -127..127 wave with the given period. */
+// wave, -127..127
 static int16_t wave(uint32_t t, uint32_t period)
 {
   return art_sin((uint8_t)(((t % period) * 256U) / period));
 }
 
-/* ------------------------------------------------------------ actions -> pose */
+// actions to poses
 static void blink_eyes(const Frog *f, uint32_t now, FrogPose *p)
 {
   uint32_t at = f->priv[P_BLINK_AT];
@@ -144,7 +140,7 @@ static void pose_idle(const Frog *f, uint32_t now, FrogPose *p)
   {
     case MOVE_LOOK:
     {
-      /* look one way, then the other, then back; a curious head tilt */
+      // looks one way, the other way and back, with its head tilted
       int8_t side = (seed & 1U) ? 1 : -1;
       if (t < 900U)        { p->lx = (int8_t)(3 * side); p->hx = (int8_t)side; }
       else if (t < 1100U)  { p->lx = 0; }
@@ -155,7 +151,7 @@ static void pose_idle(const Frog *f, uint32_t now, FrogPose *p)
     }
     case MOVE_FLY:
     {
-      /* a fly buzzes in, the frog watches it, zap, munch, happy */
+      // a fly buzzes in, the frog watches it, zap, munch, happy
       int16_t fx, fy;
       int32_t a = prog(t, 0, 1500);
       p->fly = (t < 1700U);
@@ -175,7 +171,7 @@ static void pose_idle(const Frog *f, uint32_t now, FrogPose *p)
     }
     case MOVE_HOP:
     {
-      /* two little hops: crouch, jump, land squash */
+      // two little hops: crouch, jump, squash on landing
       uint32_t h = t % 750U;
       if (h < 120U)      { p->sq = (int8_t)(p->sq + 3); }
       else if (h < 470U) { k = prog(h, 120, 470); p->dy = (int16_t)(-(art_sin((uint8_t)(k / 2)) * 6) / 127); p->sq = -2; p->arm[0] = p->arm[1] = ARM_UP; p->eyes = EYE_HAPPY; }
@@ -201,24 +197,24 @@ static void pose_idle(const Frog *f, uint32_t now, FrogPose *p)
       if (t > 700U) { p->eyes = EYE_HAPPY; p->blush = true; }
       break;
     case MOVE_HELLO:
-      /* looks straight at you and waves hello */
+      // looks right at you and waves
       p->lx = 0; p->ly = 1;
       if ((t > 250U) && (t < 1900U)) { p->arm[1] = ARM_WAVE; p->arm_phase[1] = (int8_t)(wave(t, 300U) / 16); p->mouth = MOUTH_GRIN; p->blush = true; }
       break;
     case MOVE_SNEEZE:
-      /* ah... ah... choo! */
+      // ah... ah... choo!
       if (t < 900U)       { p->eyes = (t < 450U) ? EYE_HALF : EYE_SQUINT; p->mouth = MOUTH_O; p->mouth_size = (uint8_t)(t / 300U); p->sq = (int8_t)(-(int8_t)(t / 300U)); p->hy = (int8_t)(-(int8_t)(t / 300U)); }
       else if (t < 1150U) { p->eyes = EYE_SQUINT; p->mouth = MOUTH_YAWN; p->mouth_size = 2; p->sq = 4; p->hy = 3; p->dx = (int16_t)(((t / 40U) & 1U) ? 1 : -1); p->sweat = (uint8_t)clampi(prog(t, 900, 1150), 1, 255); }
       else if (t < 1700U) { p->eyes = EYE_CLOSED; p->mouth = MOUTH_WAVY; }
       else                { p->eyes = EYE_HAPPY; p->mouth = MOUTH_CAT; p->blush = true; }
       break;
     case MOVE_BLEP:
-      /* sticks its tongue out, blinks, puts it back */
+      // sticks its tongue out, blinks, pulls it back
       if ((t > 200U) && (t < 1500U)) { p->mouth = MOUTH_BLEP; }
       if ((t > 600U) && (t < 730U)) { p->eyes = EYE_CLOSED; }
       break;
     case MOVE_SING:
-      /* hums a little tune, swaying, notes floating */
+      // hums a tune and sways, with notes floating up
       p->mouth = MOUTH_O; p->mouth_size = (uint8_t)(((t / 350U) & 1U) ? 1 : 0);
       p->eyes = EYE_HAPPY;
       p->hx = (int8_t)(wave(t, 1400U) / 64);
@@ -226,7 +222,7 @@ static void pose_idle(const Frog *f, uint32_t now, FrogPose *p)
       p->notes = (uint8_t)(((t % 1400U) * 255U) / 1400U) | 1U;
       break;
     case MOVE_NAP:
-      /* nods off... head droops, a z, then wakes with a jolt */
+      // nods off, head drooping, one z, then wakes with a jolt
       if (t < 3200U)
       {
         k = art_ease_in_out(prog(t, 0, 1200));
@@ -256,14 +252,14 @@ static void pose_idle(const Frog *f, uint32_t now, FrogPose *p)
       p->heart = (uint8_t)clampi(prog(t, 300, 2300), 1, 255);
       if (t < 300U) { p->heart = 0; }
       break;
-    default: /* MOVE_BREATHE: just breathing, a slow look up now and then */
+    default: // MOVE_BREATHE: just breathing, looks up now and then
       if ((seed & 2U) && (t > 1200U) && (t < 2000U)) { p->ly = -2; p->lx = (int8_t)((seed & 4U) ? 1 : -1); }
       break;
   }
   blink_eyes(f, now, p);
 }
 
-/* Beat phase 0..255 and beat counter for the dancing actions. */
+// beat number and phase (0..255) for anything that dances
 static void beat_phase(const Frog *f, uint32_t now, uint8_t *phase, uint32_t *count)
 {
   uint32_t beat = f->priv[P_BEAT];
@@ -284,7 +280,7 @@ static void pose_action(const Frog *f, uint32_t now, FrogPose *p)
   switch (f->action)
   {
     case FROG_ACT_WAKE:
-      /* pops up from below the screen edge, blinks, waves */
+      // pops up from below the screen, blinks, waves
       k = art_ease_back(prog(t, 0, 320));
       p->dy = (int16_t)(((256 - k) * 60) / 256);
       p->sq = (int8_t)((t < 320U) ? -2 : ((t < 400U) ? 2 : 0));
@@ -294,7 +290,7 @@ static void pose_action(const Frog *f, uint32_t now, FrogPose *p)
 
     case FROG_ACT_BOOP:
     {
-      /* every boop starts with a squish, then one of several reactions */
+      // always squishes first, then does one of these
       uint32_t v = f->priv[P_BOOP] & 0xFFU;
       if (t < 110U)       { p->sq = (int8_t)((prog(t, 0, 110) * 6) / 256); }
       else if (t < 260U)  { p->sq = (int8_t)(6 - (prog(t, 110, 260) * 9) / 256); }
@@ -304,15 +300,15 @@ static void pose_action(const Frog *f, uint32_t now, FrogPose *p)
       p->blush = true;
       switch (v)
       {
-        case BOOP_BLEP:     /* wink and a tongue out */
+        case BOOP_BLEP:     // wink with its tongue out
           if (t >= 150U) { p->eyes = EYE_WINK; p->mouth = MOUTH_BLEP; }
           p->hx = (int8_t)((t > 200U) ? 1 : 0);
           break;
-        case BOOP_WINK:     /* a wink with a sparkle and a little wave */
+        case BOOP_WINK:     // wink with a sparkle and a small wave
           if (t >= 150U) { p->eyes = EYE_WINK; p->mouth = MOUTH_CAT; p->twinkle = (uint8_t)clampi(prog(t, 150, 900), 1, 255); }
           if ((t > 250U) && (t < 850U)) { p->arm[1] = ARM_WAVE; p->arm_phase[1] = (int8_t)(wave(t, 220U) / 16); }
           break;
-        case BOOP_DIZZY:    /* spinning eyes, wobbling, stars round the head */
+        case BOOP_DIZZY:    // swirly eyes, wobbling, stars around its head
           if (t >= 110U)
           {
             int32_t fade = 256 - prog(t, 300, 1000);
@@ -325,16 +321,16 @@ static void pose_action(const Frog *f, uint32_t now, FrogPose *p)
             if (t >= 850U) { p->stars = 0; p->mouth = MOUTH_CAT; }
           }
           break;
-        case BOOP_SHY:      /* hands on the cheeks, blushing, swaying */
+        case BOOP_SHY:      // hands on its cheeks, blushing and swaying
           if (t >= 150U) { p->arm[0] = p->arm[1] = ARM_CHEEK; p->mouth = MOUTH_CAT; p->hx = (int8_t)(wave(t, 600U) / 60); }
           p->heart = (t >= 400U) ? (uint8_t)clampi(prog(t, 400, CFG_FROG_BOOP_MS), 1, 255) : 0U;
           break;
-        case BOOP_HEARTS:   /* a happy hop and a little cloud of hearts */
+        case BOOP_HEARTS:   // happy hop with a bunch of hearts
           if ((t >= 200U) && (t < 520U)) { p->dy = (int16_t)(-(art_sin((uint8_t)(prog(t, 200, 520) / 2)) * 5) / 127); p->arm[0] = p->arm[1] = ARM_UP; }
           p->heart = (t >= 200U) ? (uint8_t)clampi(prog(t, 200, CFG_FROG_BOOP_MS), 1, 255) : 0U;
           p->hearts = 3;
           break;
-        case BOOP_LAUGH:    /* a big belly laugh */
+        case BOOP_LAUGH:    // big belly laugh
           if (t >= 150U)
           {
             p->eyes = EYE_SQUINT;
@@ -344,14 +340,14 @@ static void pose_action(const Frog *f, uint32_t now, FrogPose *p)
             p->arm[0] = p->arm[1] = ARM_HIP;
           }
           break;
-        case BOOP_SURPRISE: /* oh! then a big grin */
+        case BOOP_SURPRISE: // oh! and then a big grin
           if (t < 500U)
           {
             p->eyes = EYE_WIDE; p->mouth = MOUTH_O; p->mouth_size = 1; p->blush = false;
             if ((t >= 110U) && (t < 400U)) { p->dy = (int16_t)(-(art_sin((uint8_t)(prog(t, 110, 400) / 2)) * 4) / 127); p->arm[0] = p->arm[1] = ARM_UP; }
           }
           break;
-        default:            /* BOOP_GIGGLE: giggle shake and a heart */
+        default:            // BOOP_GIGGLE: shakes and one heart
           p->hx = (int8_t)((t > 250U) && (t < 750U) ? (wave(t, 160U) > 0 ? 1 : -1) : 0);
           p->heart = (t >= 150U) ? (uint8_t)clampi(prog(t, 150, CFG_FROG_BOOP_MS), 1, 255) : 0U;
           break;
@@ -381,7 +377,7 @@ static void pose_action(const Frog *f, uint32_t now, FrogPose *p)
       break;
 
     case FROG_ACT_STARTLED:
-      /* jumps, eyes wide, sweat drop; lands and blinks it off */
+      // jumps with wide eyes and a sweat drop, lands and blinks
       p->eyes = EYE_WIDE;
       p->mouth = MOUTH_O; p->mouth_size = 1;
       p->sweat = (uint8_t)clampi(prog(t, 0, CFG_FROG_STARTLED_MS), 1, 255);
@@ -449,7 +445,7 @@ static void pose_action(const Frog *f, uint32_t now, FrogPose *p)
       break;
 
     case FROG_ACT_WALK:
-      /* waddle: little bounce each step, rocking side to side */
+      // waddle: a small bounce each step, rocking left and right
       n = t / 220U;
       k = prog(t % 220U, 0, 220);
       p->dy = (int16_t)(-(art_sin((uint8_t)(k / 2)) * 2) / 127);
@@ -464,7 +460,7 @@ static void pose_action(const Frog *f, uint32_t now, FrogPose *p)
     case FROG_ACT_CLAP:
       beat_phase(f, now, &ph, &n);
       p->arm[0] = p->arm[1] = ARM_CLAP;
-      /* hands meet on the beat */
+      // claps on the beat
       p->arm_phase[0] = p->arm_phase[1] = (int8_t)((ph < 48U) ? 0 : ((ph < 128U) ? 8 : 8 - ((ph - 128U) / 16)));
       p->hx = (int8_t)((art_sin((uint8_t)((n & 1U) * 128U + ph / 2)) * 2) / 127);
       p->dx = p->hx;
@@ -506,7 +502,7 @@ static void pose_action(const Frog *f, uint32_t now, FrogPose *p)
       p->arm[0] = p->arm[1] = ARM_EARS;
       p->eyes = EYE_SQUINT;
       p->mouth = MOUTH_WAVY;
-      p->sq = (int8_t)(((t / 90U) & 1U) ? 1 : 0);   /* trembling */
+      p->sq = (int8_t)(((t / 90U) & 1U) ? 1 : 0);   // shaking
       p->dx = (int16_t)(((t / 90U) & 1U) ? 1 : 0);
       break;
 
@@ -557,11 +553,11 @@ static void frog_pose(const Frog *f, uint32_t now, FrogPose *p)
   pose_action(f, now, p);
 }
 
-/* ------------------------------------------------------------ pen */
+// pen
 typedef struct
 {
   Canvas *c;
-  int16_t ax, ay;    /* screen position of local (0, 0) */
+  int16_t ax, ay;    // where local (0, 0) is on screen
   int16_t num, den;
 } Pen;
 
@@ -601,15 +597,14 @@ static void pe_curve(const Pen *p, int16_t x0, int16_t y0, int16_t x1, int16_t y
 }
 static void pe_px(const Pen *p, int16_t x, int16_t y, Ink ink) { art_px(p->c, PX(p, x), PY(p, y), ink); }
 
-/* A white blob with a black outline (outline is drawn first, 1 px out). */
+// white blob with a black outline, the outline goes first and is 1 px bigger
 static void pe_blob(const Pen *p, int16_t x, int16_t y, int16_t rx, int16_t ry)
 {
   art_fill_ellipse(p->c, PX(p, x), PY(p, y), (int16_t)(PR(p, rx) + 1), (int16_t)(PR(p, ry) + 1), INK_BLACK);
   pe_ellipse(p, x, y, rx, ry, INK_WHITE);
 }
 
-/* ------------------------------------------------------------ geometry
- * Full size, local units. The frog is about 64 wide and 50 tall. */
+// Sizes, in local units at full size. The frog is about 64 wide and 50 tall.
 #define BODY_Y   (-14)
 #define BODY_RX  29
 #define BODY_RY  14
@@ -622,9 +617,9 @@ static void pe_blob(const Pen *p, int16_t x, int16_t y, int16_t rx, int16_t ry)
 
 typedef struct
 {
-  int16_t bx, by, brx, bry;    /* body */
-  int16_t hx, hy, hrx, hry;    /* head */
-  int16_t ex, ey;              /* eye centre offset (x is +-) */
+  int16_t bx, by, brx, bry;    // body
+  int16_t hx, hy, hrx, hry;    // head
+  int16_t ex, ey;              // eye centre, x is +-
   int16_t mouth_y;
   int16_t shoulder_y;
 } Frame;
@@ -645,8 +640,8 @@ static void frame_of(const FrogPose *p, Frame *fr)
   fr->shoulder_y = (int16_t)(fr->by - 4);
 }
 
-/* Covers the top of an eye with skin down to a lid line running from
- * (cx - r, y_left) to (cx + r, y_right), then draws the lid edge. */
+// Covers the top of an eye with skin down to a lid going from (cx - r, y_left) to (cx +
+// r, y_right), then draws the edge.
 static void eyelid(const Pen *pn, int16_t cx, int16_t cy, int16_t r, int16_t y_left, int16_t y_right)
 {
   int16_t scx = PX(pn, cx), scy = PY(pn, cy), sr = PR(pn, r);
@@ -667,32 +662,32 @@ static void eyelid(const Pen *pn, int16_t cx, int16_t cy, int16_t r, int16_t y_l
   }
 }
 
-/* ------------------------------------------------------------ parts */
+// parts
 static void draw_eye(const Pen *pn, const FrogPose *p, int16_t cx, int16_t cy, int8_t side)
 {
   int16_t px = (int16_t)(cx + p->lx), py = (int16_t)(cy + 1 + p->ly);
   switch (p->eyes)
   {
-    case EYE_CLOSED:   /* sleepy curve, lashes at the outer end */
+    case EYE_CLOSED:   // sleepy curve with lashes on the outside
       pe_curve(pn, (int16_t)(cx - 6), (int16_t)(cy + 1), cx, (int16_t)(cy + 6), (int16_t)(cx + 6), (int16_t)(cy + 1), INK_BLACK);
       pe_curve(pn, (int16_t)(cx - 6), (int16_t)(cy + 2), cx, (int16_t)(cy + 7), (int16_t)(cx + 6), (int16_t)(cy + 2), INK_BLACK);
       pe_line(pn, (int16_t)(cx + 7 * side), (int16_t)(cy + 1), (int16_t)(cx + 9 * side), (int16_t)(cy - 1), INK_BLACK);
       break;
-    case EYE_WINK:     /* one eye open, the other a happy ^ */
+    case EYE_WINK:     // one eye open, the other is a happy ^
       if (side > 0) { FrogPose q = *p; q.eyes = EYE_HAPPY; draw_eye(pn, &q, cx, cy, side); }
       else { FrogPose q = *p; q.eyes = EYE_OPEN; draw_eye(pn, &q, cx, cy, side); }
       break;
-    case EYE_DIZZY:    /* swirly eyes */
+    case EYE_DIZZY:    // swirly eyes
       pe_ring(pn, cx, (int16_t)(cy + 1), 8, 8, INK_BLACK);
       pe_ring(pn, cx, (int16_t)(cy + 1), 5, 5, INK_BLACK);
       pe_ellipse(pn, (int16_t)(cx + side), (int16_t)(cy + 1), 1, 1, INK_BLACK);
       pe_line(pn, (int16_t)(cx + 5), (int16_t)(cy + 1), (int16_t)(cx + 8), (int16_t)(cy + 1), INK_WHITE);
       break;
-    case EYE_HAPPY:    /* ^ ^ */
+    case EYE_HAPPY:    // ^ ^
       pe_curve(pn, (int16_t)(cx - 6), (int16_t)(cy + 4), cx, (int16_t)(cy - 5), (int16_t)(cx + 6), (int16_t)(cy + 4), INK_BLACK);
       pe_curve(pn, (int16_t)(cx - 6), (int16_t)(cy + 5), cx, (int16_t)(cy - 4), (int16_t)(cx + 6), (int16_t)(cy + 5), INK_BLACK);
       break;
-    case EYE_SQUINT:   /* > < */
+    case EYE_SQUINT:   // > <
       pe_line(pn, (int16_t)(cx - 5 * side), (int16_t)(cy - 4), (int16_t)(cx + 4 * side), (int16_t)(cy + 1), INK_BLACK);
       pe_line(pn, (int16_t)(cx + 4 * side), (int16_t)(cy + 1), (int16_t)(cx - 5 * side), (int16_t)(cy + 5), INK_BLACK);
       pe_line(pn, (int16_t)(cx - 5 * side), (int16_t)(cy - 3), (int16_t)(cx + 3 * side), (int16_t)(cy + 1), INK_BLACK);
@@ -707,7 +702,7 @@ static void draw_eye(const Pen *pn, const FrogPose *p, int16_t cx, int16_t cy, i
       if (p->eyes == EYE_WIDE) { px = cx; py = ecy; }
       if (p->eyes == EYE_SAD) { py = (int16_t)(py + 1); }
       pe_ellipse(pn, px, py, pr, (int16_t)(pr + 1), INK_BLACK);
-      /* the shine: a big dot up-left and a tiny one down-right */
+      // shine: a big dot top left and a tiny one bottom right
       if (pr >= 5)
       {
         pe_ellipse(pn, (int16_t)(px - 2), (int16_t)(py - 2), 2, 2, INK_WHITE);
@@ -717,7 +712,7 @@ static void draw_eye(const Pen *pn, const FrogPose *p, int16_t cx, int16_t cy, i
       else { pe_px(pn, (int16_t)(px - 1), (int16_t)(py - 1), INK_WHITE); }
       if (p->eyes == EYE_SAD)
       {
-        /* worried lid: low at the outside, high towards the middle */
+        // worried lid, low on the outside and higher in the middle
         eyelid(pn, cx, ecy, (int16_t)(er + 1), (int16_t)(cy - 1 - 3 * side), (int16_t)(cy - 1 + 3 * side));
       }
       else if (p->eyes == EYE_HALF)
@@ -734,11 +729,11 @@ static void draw_mouth(const Pen *pn, const FrogPose *p, const Frame *fr)
   int16_t x = fr->hx, y = fr->mouth_y;
   switch (p->mouth)
   {
-    case MOUTH_CAT:     /* :3 */
+    case MOUTH_CAT:     // :3
       pe_curve(pn, (int16_t)(x - 7), (int16_t)(y - 1), (int16_t)(x - 4), (int16_t)(y + 4), x, (int16_t)(y - 0), INK_BLACK);
       pe_curve(pn, x, (int16_t)(y - 0), (int16_t)(x + 4), (int16_t)(y + 4), (int16_t)(x + 7), (int16_t)(y - 1), INK_BLACK);
       break;
-    case MOUTH_GRIN:    /* open happy smile with a little tongue */
+    case MOUTH_GRIN:    // open smile with a bit of tongue
       pe_ellipse(pn, x, (int16_t)(y + 1), 6, 5, INK_BLACK);
       pe_ellipse(pn, x, (int16_t)(y - 4), 8, 4, INK_WHITE);
       pe_line(pn, (int16_t)(x - 7), (int16_t)(y + 0), (int16_t)(x + 7), (int16_t)(y + 0), INK_BLACK);
@@ -766,17 +761,17 @@ static void draw_mouth(const Pen *pn, const FrogPose *p, const Frame *fr)
     case MOUTH_CHEW:
       if (p->mouth_size) { pe_curve(pn, (int16_t)(x - 5), (int16_t)(y + 1), x, (int16_t)(y + 4), (int16_t)(x + 5), (int16_t)(y + 1), INK_BLACK); }
       else { pe_line(pn, (int16_t)(x - 4), (int16_t)(y + 2), (int16_t)(x + 4), (int16_t)(y + 2), INK_BLACK); }
-      pe_ellipse(pn, (int16_t)(x + 9), (int16_t)(y + 1), 3, 2, INK_WHITE);   /* full cheek */
+      pe_ellipse(pn, (int16_t)(x + 9), (int16_t)(y + 1), 3, 2, INK_WHITE);   // puffed cheek
       pe_ring(pn, (int16_t)(x + 9), (int16_t)(y + 1), 3, 2, INK_BLACK);
       break;
-    case MOUTH_BLEP:    /* small smile with the tongue poking out */
+    case MOUTH_BLEP:    // small smile with the tongue out
       pe_curve(pn, (int16_t)(x - 6), (int16_t)(y - 1), x, (int16_t)(y + 4), (int16_t)(x + 6), (int16_t)(y - 1), INK_BLACK);
       pe_ellipse(pn, (int16_t)(x + 2), (int16_t)(y + 4), 3, 3, INK_BLACK);
       pe_ellipse(pn, (int16_t)(x + 2), (int16_t)(y + 4), 2, 2, INK_WHITE);
       pe_line(pn, (int16_t)(x + 2), (int16_t)(y + 3), (int16_t)(x + 2), (int16_t)(y + 5), INK_BLACK);
       pe_line(pn, (int16_t)(x - 1), (int16_t)(y + 2), (int16_t)(x + 5), (int16_t)(y + 2), INK_BLACK);
       break;
-    default:            /* a wide gentle smile */
+    default:            // wide gentle smile
       pe_curve(pn, (int16_t)(x - 8), (int16_t)(y - 1), x, (int16_t)(y + 6), (int16_t)(x + 8), (int16_t)(y - 1), INK_BLACK);
       break;
   }
@@ -786,7 +781,7 @@ static void draw_mouth(const Pen *pn, const FrogPose *p, const Frame *fr)
   }
 }
 
-/* Hand position for an arm pose; side +1 = screen right. */
+// where the hand goes for an arm pose, side +1 is right on screen
 static void hand_of(const FrogPose *p, const Frame *fr, uint8_t i, int16_t *hx, int16_t *hy)
 {
   int16_t side = (i == 0U) ? -1 : 1;
@@ -813,24 +808,24 @@ static void draw_arm(const Pen *pn, const FrogPose *p, const Frame *fr, uint8_t 
   hand_of(p, fr, i, &hx, &hy);
   if (p->arm[i] == ARM_REST)
   {
-    /* front feet resting on the ground, with three toe lines */
+    // front feet on the ground, three lines for toes
     pe_blob(pn, hx, hy, 6, 3);
     pe_line(pn, (int16_t)(hx - 2), (int16_t)(hy + 1), (int16_t)(hx - 2), (int16_t)(hy + 3), INK_BLACK);
     pe_line(pn, (int16_t)(hx + 2), (int16_t)(hy + 1), (int16_t)(hx + 2), (int16_t)(hy + 3), INK_BLACK);
     return;
   }
-  /* arm: black outline capsule, then white */
+  // arm: black capsule first, white on top
   pe_capsule(pn, sx, sy, hx, hy, 4, INK_BLACK);
   pe_capsule(pn, sx, sy, hx, hy, 3, INK_WHITE);
   pe_blob(pn, hx, hy, 4, 4);
-  /* finger gaps towards the outside */
+  // gaps between the fingers, on the outside
   pe_px(pn, (int16_t)(hx + side * 2), (int16_t)(hy - 2), INK_BLACK);
   pe_px(pn, (int16_t)(hx + side * 3), (int16_t)(hy), INK_BLACK);
 }
 
 static void draw_hat(const Pen *pn, const Frame *fr)
 {
-  /* party hat perched on one eye, tilted outwards, diagonal stripes, pompom */
+  // party hat sitting on one eye, tilted out, with stripes and a pompom
   const int16_t H = 11, W = 7, TILT = -3;
   int16_t bx = (int16_t)(fr->hx - fr->ex - 1), by = (int16_t)(fr->ey - 3);
   int16_t y;
@@ -849,13 +844,13 @@ static void draw_hat(const Pen *pn, const Frame *fr)
   }
   pe_px(pn, (int16_t)(bx - 3), (int16_t)(by - 2), INK_BLACK);
   pe_px(pn, (int16_t)(bx + 3), (int16_t)(by - 1), INK_BLACK);
-  /* pompom */
+  // pompom
   pe_ellipse(pn, (int16_t)(bx + TILT), (int16_t)(by - H - 1), 2, 2, INK_WHITE);
 }
 
 static void draw_headphones_band(const Pen *pn, const Frame *fr)
 {
-  /* drawn behind the frog: an arc that shows above the eyes */
+  // behind the frog, only the arc above the eyes shows
   int16_t x = fr->hx, y = fr->hy, i;
   for (i = 0; i <= 2; i++)
   {
@@ -874,7 +869,7 @@ static void draw_headphones_cups(const Pen *pn, const Frame *fr)
   }
 }
 
-/* ------------------------------------------------------------ effects */
+// effects
 static void draw_effects(const Pen *pn, const FrogPose *p, const Frame *fr)
 {
   if (p->heart)
@@ -913,7 +908,7 @@ static void draw_effects(const Pen *pn, const FrogPose *p, const Frame *fr)
   }
   if (p->zzz)
   {
-    /* three z's of growing size drifting up and right */
+    // three z's going up and right, each bigger
     int16_t i;
     for (i = 0; i < 3; i++)
     {
@@ -966,7 +961,7 @@ static void draw_effects(const Pen *pn, const FrogPose *p, const Frame *fr)
   if (p->fly)
   {
     int16_t x = p->fly_x, y = p->fly_y;
-    if (p->tongue >= 250U) { /* caught */ }
+    if (p->tongue >= 250U) { /* got it */ }
     else
     {
       pe_ellipse(pn, x, y, 1, 1, INK_WHITE);
@@ -1001,7 +996,7 @@ static void draw_effects(const Pen *pn, const FrogPose *p, const Frame *fr)
   }
 }
 
-/* ------------------------------------------------------------ drawing */
+// drawing
 static void draw_pose(const Frog *f, const FrogPose *p, Canvas *c, int16_t cx, int16_t base_y, uint8_t num, uint8_t den)
 {
   Pen pn;
@@ -1012,12 +1007,12 @@ static void draw_pose(const Frog *f, const FrogPose *p, Canvas *c, int16_t cx, i
 
 
   if (f->outfit & FROG_HEADPHONES) { draw_headphones_band(&pn, &fr); }
-  /* back legs: big round thighs at the sides */
+  // back legs, big round thighs on each side
   for (i = -1; i <= 1; i += 2)
   {
     pe_blob(&pn, (int16_t)(fr.bx + i * 23), (int16_t)(p->dy - 6), 10, 6);
   }
-  /* silhouette outline (black, 1 px out) for body, head and eye bumps */
+  // black outline of the body, head and eyes, 1 px out
   art_fill_ellipse(c, PX(&pn, fr.bx), PY(&pn, fr.by), (int16_t)(PR(&pn, fr.brx) + 1), (int16_t)(PR(&pn, fr.bry) + 1), INK_BLACK);
   art_fill_ellipse(c, PX(&pn, fr.hx), PY(&pn, fr.hy), (int16_t)(PR(&pn, fr.hrx) + 1), (int16_t)(PR(&pn, fr.hry) + 1), INK_BLACK);
   for (i = -1; i <= 1; i += 2)
@@ -1029,7 +1024,7 @@ static void draw_pose(const Frog *f, const FrogPose *p, Canvas *c, int16_t cx, i
   for (i = -1; i <= 1; i += 2) { pe_ellipse(&pn, (int16_t)(fr.hx + i * fr.ex), fr.ey, EYE_R, EYE_R, INK_WHITE); }
 
   for (i = -1; i <= 1; i += 2) { draw_eye(&pn, p, (int16_t)(fr.hx + i * fr.ex), fr.ey, i); }
-  /* nostrils */
+  // nostrils
   pe_px(&pn, (int16_t)(fr.hx - 3), (int16_t)(fr.hy - 3), INK_BLACK);
   pe_px(&pn, (int16_t)(fr.hx + 3), (int16_t)(fr.hy - 3), INK_BLACK);
   draw_mouth(&pn, p, &fr);
@@ -1048,14 +1043,14 @@ static void draw_pose(const Frog *f, const FrogPose *p, Canvas *c, int16_t cx, i
   draw_arm(&pn, p, &fr, 1);
   if (f->outfit & FROG_CROWN)
   {
-    /* sits on top of the eyes */
+    // sits on the eyes
     art_crown(c, PX(&pn, fr.hx), PY(&pn, (int16_t)(fr.ey - EYE_R + 3)), pn.num, pn.den);
   }
   else if (f->outfit & FROG_HAT) { draw_hat(&pn, &fr); }
   draw_effects(&pn, p, &fr);
 }
 
-/* ------------------------------------------------------------ API */
+// API
 static void pick_move(Frog *f, uint32_t now)
 {
   uint32_t last = f->priv[P_MOVE] & 0xFFU;
@@ -1111,7 +1106,7 @@ bool frog_action_done(const Frog *f, uint32_t now_ms)
 {
   uint32_t d = frog_action_ms(f->action);
   if ((f->priv[P_FLAGS] & F_RETURNED) != 0U) { return true; }
-  if (d == 0U) { return false; }   /* looping actions never finish */
+  if (d == 0U) { return false; }   // loops, so it never finishes
   return (now_ms - f->action_start_ms) >= d;
 }
 
@@ -1125,7 +1120,7 @@ void frog_update(Frog *f, uint32_t now_ms)
 {
   uint32_t d = frog_action_ms(f->action);
 
-  /* a note that starts near a beat boundary re-anchors the beat */
+  // a note starting close to a beat puts the beat back in sync
   if (f->priv[P_FLAGS] & 0x100U)
   {
     uint32_t beat = (f->priv[P_BEAT] >= 150U) ? f->priv[P_BEAT] : CFG_FROG_DEFAULT_BEAT_MS;
@@ -1166,7 +1161,7 @@ void frog_draw(const Frog *f, Canvas *c, uint32_t now_ms, uint8_t scale)
 {
   uint8_t s = (scale == 0U) ? 1U : scale;
   int16_t w = (int16_t)(128 / s), h = (int16_t)(55 / s);
-  /* stay inside the frog's box and off the status bar battery */
+  // stay in the frog's box and off the battery
   art_set_clip(f->x, f->y, (int16_t)(f->x + w - 1), (int16_t)(f->y + h - 1));
   art_set_keepout(CFG_FROG_KEEPOUT_X0, 0, GFX_W - 1, CFG_FROG_KEEPOUT_Y1);
   frog_draw_at(f, c, now_ms, (int16_t)(f->x + w / 2), (int16_t)(f->y + h), 1U, s);

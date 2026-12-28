@@ -1,7 +1,4 @@
-/**
- * @file    test_harness.c
- * @brief   Checks the test framework and the shared helpers themselves.
- */
+// Tests for the test framework and the helpers.
 #include "test.h"
 #include "rng.h"
 #include "config.h"
@@ -20,9 +17,9 @@ TEST(rng_is_deterministic_and_in_range)
   {
     CHECK_EQ_INT(rng_next(&a), rng_next(&b));
     CHECK(rng_below(&a, 7U) < 7U);
-    (void)rng_next(&b);          /* keep b in step with a */
+    (void)rng_next(&b);          // keep b in step with a
   }
-  b = 0U;                      /* a zero seed must not get stuck at zero */
+  b = 0U;                      // seed 0 shouldn't get stuck at 0
   CHECK(rng_next(&b) != 0U);
 }
 

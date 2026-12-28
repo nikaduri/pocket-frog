@@ -1,15 +1,13 @@
-/**
- * @file    hw_nv.c
- * @brief   NvPort on the RV-3028 user EEPROM (00h..2Ah, through EEADDR /
- *          EEDATA / EECMD) and user RAM (registers 1Fh, 20h).
- *          VDD_SW must be on (the I2C pull-ups hang on it).
+/*
+ * Saves settings in the RV-3028: user EEPROM (00h..2Ah, through EEADDR / EEDATA / EECMD)
+ * and user RAM (registers 1Fh, 20h). VDD_SW has to be on for the I2C pull-ups.
  *
- * EEPROM access (RV-3028-C7 application manual, EEPROM memory commands):
- *   EERD = 1 (stop the automatic refresh), wait EEbusy = 0,
- *   EEADDR = addr, [EEDATA = byte], EECMD = 00h then 21h (write one byte)
- *   or 22h (read one byte), wait EEbusy = 0, [read EEDATA], EERD back.
- * A byte write takes about 10 ms (EEbusy); settings.c writes only the bytes
- * that changed, so a normal Shutdown writes none.
+ * How the manual wants the EEPROM accessed:
+ *   EERD = 1 (stops the automatic refresh), wait for EEbusy = 0,
+ *   EEADDR = addr, [EEDATA = byte], EECMD = 00h then 21h (write a byte)
+ *   or 22h (read a byte), wait for EEbusy = 0, [read EEDATA], put EERD back
+ * Writing a byte takes about 10 ms. settings.c only writes what changed, so usually
+ * Shutdown writes nothing.
  */
 #include "hw.h"
 #include "rv3028.h"
@@ -17,7 +15,7 @@
 #include "board.h"
 
 #define REG_USER_RAM1   0x1FU
-#define EE_USER_SIZE    43U      /* 00h..2Ah */
+#define EE_USER_SIZE    43U      // 00h..2Ah
 #define EECMD_FIRST     0x00U
 #define EECMD_WRITE_ONE 0x21U
 #define EECMD_READ_ONE  0x22U
@@ -33,11 +31,11 @@ static int ee_wait_idle(void)
     if (st != 0) { return st; }
     if ((s & RV3028_STATUS_EEBUSY) == 0U) { return 0; }
     if ((millis() - t0) >= EE_TIMEOUT_MS) { return -2; }
-    __WFI();   /* next SysTick */
+    __WFI();   // until the next SysTick
   }
 }
 
-/* EERD = 1 for the access, returns the previous CTRL1 EERD bit. */
+// sets EERD = 1 for the access, returns what it was before
 static int ee_begin(uint8_t *old_eerd)
 {
   uint8_t c1;

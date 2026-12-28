@@ -1,7 +1,3 @@
-/**
- * @file    appcore.c
- * @brief   See appcore.h.
- */
 #include "appcore.h"
 #include "config.h"
 
@@ -36,7 +32,7 @@ UiStart app_choose_start(AppWake wake, ClockWake cw, BattState bs, bool clock_tr
 
 uint16_t app_load_ma(uint8_t contrast, uint16_t lit_pixels, bool buzzer_on)
 {
-  /* OLED pixel current ~ lit share x contrast share x full-white current */
+  // OLED current ~ how many pixels are lit x contrast x current with all of them on
   uint32_t pix_ua = ((uint32_t)CFG_LOAD_OLED_FULL_MA * 1000UL * lit_pixels / 8192UL) * contrast / 255UL;
   uint32_t ua = CFG_LOAD_MCU_UA + CFG_LOAD_OLED_BASE_UA + pix_ua;
   uint32_t ma = (ua + 500UL) / 1000UL;

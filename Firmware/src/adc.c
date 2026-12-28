@@ -1,14 +1,10 @@
-/**
- * @file    adc.c
- * @brief   See adc.h.
- */
 #include "adc.h"
 #include "sys.h"
 #include "board.h"
 #include "gpio.h"
 #include <stdbool.h>
 
-#define VREFINT_CAL_ADDR  ((const uint16_t *)0x1FFF6EA4UL)  /* raw at 3.0 V, 30 degC */
+#define VREFINT_CAL_ADDR  ((const uint16_t *)0x1FFF6EA4UL)  // raw at 3.0 V, 30 degC
 #define VREFINT_CAL_MV    3000UL
 
 static bool s_on;
@@ -33,18 +29,18 @@ void adc_init(void)
   RCC->APBENR2 |= RCC_APBENR2_ADCEN;
   gpio_mode(VBAT_ADC_PORT, VBAT_ADC_PIN, GPIO_ANALOG);
 
-  /* Synchronous clock PCLK/2 = 8 MHz. Must be set while ADEN=0. */
+  // Clock is PCLK/2 = 8 MHz, can only be set while ADEN=0.
   ADC1->CFGR2 = (1UL << ADC_CFGR2_CKMODE_Pos);
 
   ADC1->CR |= ADC_CR_ADVREGEN;
-  delay_us(30U);                       /* tADCVREG_STUP is 20 us max */
+  delay_us(30U);                       // tADCVREG_STUP is 20 us at most
 
   ADC1->CR |= ADC_CR_ADCAL;
   (void)wait_clear(&ADC1->CR, ADC_CR_ADCAL, 5U);
 
-  /* Single conversion, 12-bit, right aligned, CHSELR bitmap mode. */
+  // single conversion, 12-bit, right aligned, channels as a bitmap
   ADC1->CFGR1 = 0U;
-  ADC1->SMPR  = (7UL << ADC_SMPR_SMP1_Pos);   /* 160.5 cycles = 20 us */
+  ADC1->SMPR  = (7UL << ADC_SMPR_SMP1_Pos);   // 160.5 cycles = 20 us
 
   ADC1->ISR = ADC_ISR_ADRDY;
   ADC1->CR |= ADC_CR_ADEN;
@@ -81,7 +77,7 @@ uint16_t adc_read(uint32_t channel, uint32_t samples)
     if ((ADC1_COMMON->CCR & ADC_CCR_VREFEN) == 0U)
     {
       ADC1_COMMON->CCR |= ADC_CCR_VREFEN;
-      delay_ms(1U);   /* VREFINT buffer start-up */
+      delay_ms(1U);   // VREFINT buffer needs time to start
     }
   }
 

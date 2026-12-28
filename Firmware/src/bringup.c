@@ -1,28 +1,26 @@
-/**
- * @file    bringup.c
- * @brief   Bring-up tests for every part on the two boards.
+/*
+ * Bring-up tests for everything on the two boards.
  *
- * Output goes to the UART log (CON5, PA10, 115200 8N1) and, once the OLED
- * works, to the OLED. Every test prints PASS / FAIL / SKIP / INFO.
+ * Results go to the UART log (CON5, PA10, 115200 8N1) and to the OLED once that works.
+ * Each test prints PASS / FAIL / SKIP / INFO.
  *
- *  #  Test           What it exercises
- *  1  boot           reset cause, wake-up source (Standby flags)
- *  2  vdda           U5 LDO output through VREFINT (expect 2.90..3.10 V)
- *  3  vdd_sw         U4 load switch (PA4); checked through the I2C pull-ups
- *  4  vbat           U3 load switch (PA5) + R2/R3 divider + ADC (PA6)
- *  5  charger        USB 5 V detect (PA9), MCP73831 STAT (PB0), LD1
- *  6  i2c_scan       I2C1 bus (PB6/PB7), pull-ups R4/R5
- *  7  rtc_id         RV-3028 present, status flags, backup switchover config
- *  8  rtc_tick       RV-3028 32 kHz crystal running (seconds advance)
- *  9  rtc_int        RV-3028 countdown -> INT pin (PA2) goes low
- * 10  oled           SSD1306 over SPI1 (PA7/PB3/PB4/PB5), patterns, confirm
- * 11  buttons        BTN1 (PA0, B1) and BTN2 (PA15, B2)
- * 12  buzzer         Q1 + LS1 on TIM2_CH4 (PA3), confirm by ear
- * 13  standby        BTN1 on the status screen (or right after the tests with
- *                    BRINGUP_AUTO_STANDBY): Standby, wake by RTC after N s or by BTN1
+ *  1  boot       reset cause, wake-up source (Standby flags)
+ *  2  vdda       U5 LDO output, measured with VREFINT (should be 2.90..3.10 V)
+ *  3  vdd_sw     U4 load switch (PA4), seen through the I2C pull-ups
+ *  4  vbat       U3 load switch (PA5) + R2/R3 divider + ADC (PA6)
+ *  5  charger    USB 5 V detect (PA9), MCP73831 STAT (PB0), LD1
+ *  6  i2c_scan   I2C1 bus (PB6/PB7), pull-ups R4/R5
+ *  7  rtc_id     RV-3028 answers, status flags, backup switchover config
+ *  8  rtc_tick   RV-3028 crystal is running (seconds go up)
+ *  9  rtc_int    RV-3028 countdown pulls INT (PA2) low
+ * 10  oled       SSD1306 on SPI1 (PA7/PB3/PB4/PB5), patterns, you confirm
+ * 11  buttons    BTN1 (PA0, B1) and BTN2 (PA15, B2)
+ * 12  buzzer     Q1 + LS1 on TIM2_CH4 (PA3), you confirm
+ * 13  standby    BTN1 on the status screen (or right after the tests with
+ *                BRINGUP_AUTO_STANDBY): Standby, wakes by RTC after N s or BTN1
  *
- * After the run, a status screen shows the clock, battery and charger.
- * BTN1 = enter Standby test, BTN2 = run all tests again.
+ * Afterwards a status screen shows the clock, battery and charger. There BTN1 starts the
+ * Standby test and BTN2 runs everything again.
  */
 #include "bringup.h"
 #include "board.h"
@@ -38,17 +36,17 @@
 #include "ssd1306.h"
 #include <stdbool.h>
 
-/* BRINGUP_BOTTOM_ONLY=1: the top board (OLED, BTN1/BTN2, coin cell) is not
- * fitted. The OLED and button tests are skipped, the buzzer sounds once for
- * 1 s with no prompt, and nothing waits for a button. */
+// BRINGUP_BOTTOM_ONLY=1 is for when the top board (OLED, buttons, coin cell) isn't
+// there. Skips the OLED and button tests, beeps once for 1 s without asking, and never
+// waits for a button.
 #ifndef BRINGUP_BOTTOM_ONLY
 #define BRINGUP_BOTTOM_ONLY 0
 #endif
 
-/* BRINGUP_AUTO_STANDBY=1: enter Standby right after the tests and sleep again
- * after each wake. Default on for the bottom-only build (no screen), off for
- * the full build so the OLED stays on with the status screen. */
-/* BRINGUP_STANDBY_ONLY=1: skip everything and go straight to Standby (storage). */
+// BRINGUP_AUTO_STANDBY=1 goes to Standby right after the tests and again after each
+// wake. On by default for the bottom-only build, which has no screen. Off for the full
+// build so the status screen stays on.
+// BRINGUP_STANDBY_ONLY=1 skips everything and goes straight to Standby, for storage
 #ifndef BRINGUP_STANDBY_ONLY
 #define BRINGUP_STANDBY_ONLY 0
 #endif
@@ -56,7 +54,7 @@
 #ifndef BRINGUP_AUTO_STANDBY
 #define BRINGUP_AUTO_STANDBY BRINGUP_BOTTOM_ONLY
 #endif
-/* Functions that only the full (two-board) build calls. */
+// only the full build with both boards uses these
 #define TOP_BOARD_ONLY __attribute__((unused))
 
 typedef enum { R_SKIP = 0, R_PASS, R_FAIL, R_INFO } Result;
@@ -85,7 +83,7 @@ static uint32_t         s_rcc_csr;
 static bool             s_oled_ok;
 static bool             s_rtc_ok;
 
-/* ------------------------------------------------------------ helpers */
+// helpers
 
 static const char *res_str(Result r)
 {
@@ -120,7 +118,7 @@ static void wait_buttons_released(void)
   delay_ms(30U);
 }
 
-/* Waits for one press. Returns 1 for BTN1, 2 for BTN2, 0 on timeout. */
+// waits for a press: 1 for BTN1, 2 for BTN2, 0 on timeout
 static int wait_button(uint32_t timeout_ms)
 {
   uint32_t t0 = millis();
@@ -133,7 +131,7 @@ static int wait_button(uint32_t timeout_ms)
   return 0;
 }
 
-/* Yes/no question answered with the buttons: BTN1 = yes, BTN2 = no. */
+// yes/no question, BTN1 = yes, BTN2 = no
 static Result ask_yes_no(const char *question)
 {
   log_printf("    ? %s  (BTN1 = yes, BTN2 = no)\n", question);
@@ -152,12 +150,12 @@ static Result ask_yes_no(const char *question)
   }
 }
 
-/* ------------------------------------------------------------ tests */
+// tests
 
 static void test_boot(void)
 {
   char d[96];
-  /* Wake reason and reset flags were latched in bringup_run() before anything else. */
+  // bringup_run() saved the wake reason and reset flags before doing anything else
   (void)fmt_snprintf(d, sizeof(d), "wake=%s rst=%s%s%s%s SYSCLK=%luHz",
                  power_wake_str(s_wake),
                  (s_rcc_csr & RCC_CSR_PWRRSTF) ? "POR " : "",
@@ -179,8 +177,8 @@ static void test_vdda(void)
 
 static void test_vdd_sw(void)
 {
-  /* With VDD_SW off, the I2C lines have no pull-up and read low. With it on,
-   * R4/R5 pull them high. Read PB6/PB7 through the IDR (works in AF mode too). */
+  // With VDD_SW off the I2C lines have no pull-ups and read low, with it on R4/R5 pull
+  // them high. IDR works for PB6/PB7 even in AF mode.
   const uint32_t mask = (1UL << I2C_SCL_PIN) | (1UL << I2C_SDA_PIN);
   bool off_low, on_high;
   power_vdd_sw(false);
@@ -315,7 +313,7 @@ static void test_rtc_int(void)
 TOP_BOARD_ONLY static void test_oled(void)
 {
   SSD1306_Init();
-  s_oled_ok = true;   /* SPI is TX only: the eye decides */
+  s_oled_ok = true;   // SPI is TX only, so someone has to look
 
   SSD1306_Fill(0xFF);              SSD1306_Update(); delay_ms(800U);
   SSD1306_Checkerboard(8U);        SSD1306_Update(); delay_ms(800U);
@@ -368,7 +366,7 @@ static void test_buzzer(void)
   report(T_BUZZER, r, (r == R_PASS) ? "confirmed by user" : (r == R_FAIL) ? "user says no" : "no answer");
 }
 
-/* ------------------------------------------------------------ menu */
+// menu
 
 static void print_summary(void)
 {
@@ -405,7 +403,7 @@ static void run_all_tests(void)
   log_write("\n--- running bring-up tests ---\n");
   test_boot();
   test_vdda();
-  test_vdd_sw();       /* leaves VDD_SW on */
+  test_vdd_sw();       // leaves VDD_SW on
   test_vbat();
   test_charger();
   test_i2c_scan();
@@ -423,8 +421,8 @@ static void run_all_tests(void)
   print_summary();
 }
 
-/* rtc_wake: arm the RV-3028 countdown so the board wakes by itself after
- * BRINGUP_STANDBY_WAKE_S. Without it only BTN1 (or a reset) wakes the board. */
+// With rtc_wake the RV-3028 countdown wakes the board after BRINGUP_STANDBY_WAKE_S.
+// Without it only BTN1 or a reset does.
 static void standby_test(bool rtc_wake)
 {
   if (rtc_wake) { log_printf("\n--- standby: RTC wakes in %u s, or press BTN1 ---\n", (unsigned)BRINGUP_STANDBY_WAKE_S); }
@@ -448,15 +446,15 @@ static void standby_test(bool rtc_wake)
 
   if (s_oled_ok) { SSD1306_DisplayOn(false); }
   buzzer_off();
-  /* Drive OLED lines low so nothing back-powers the panel through its IOs. */
+  // OLED lines low, so the panel doesn't get powered through its IOs
   gpio_clr(OLED_CS_PORT, OLED_CS_PIN);
   gpio_clr(OLED_DC_PORT, OLED_DC_PIN);
   power_vdd_sw(false);
   power_enter_standby();
 }
 
-/* Shows/logs status every second. run_ms = 0 runs forever. Returns true when
- * BTN2 asks for a test rerun, false when run_ms has passed. */
+// Shows and logs the status every second. run_ms = 0 means forever. True if BTN2 asked
+// for the tests again, false when the time is up.
 static bool status_screen_loop(uint32_t run_ms)
 {
   uint32_t last = 0U;
@@ -501,7 +499,7 @@ static bool status_screen_loop(uint32_t run_ms)
   }
 }
 
-/* ------------------------------------------------------------ entry */
+// entry point
 
 void bringup_run(void)
 {
@@ -511,18 +509,18 @@ void bringup_run(void)
   log_printf("build %s %s%s\n", __DATE__, __TIME__, BRINGUP_BOTTOM_ONLY ? " (bottom board only)" : "");
 
 #if BRINGUP_STANDBY_ONLY
-  /* Storage build: no tests. Make sure no RTC countdown can wake the board,
-   * then sleep with VDD_SW off until BTN1 or reset (BTN1 just sleeps again). */
+  // Storage build, no tests. Make sure the RTC countdown can't wake the board and sleep
+  // with VDD_SW off until BTN1 or reset. BTN1 just makes it sleep again.
   (void)s_wake;
   power_vdd_sw(true);
   if (RV3028_IsPresent()) { (void)RV3028_StopCountdown(); }
-  standby_test(false);   /* does not return */
+  standby_test(false);   // never returns
   for (;;) { }
 #endif
 
   if (s_wake != WAKE_POWER_ON)
   {
-    /* Back from the Standby test: report how the board woke up. */
+    // we're back from the Standby test, say what woke us
     Result r = ((s_wake == WAKE_STANDBY_RTC) || (s_wake == WAKE_STANDBY_BTN1)) ? R_PASS : R_FAIL;
     report(T_STANDBY, r, power_wake_str(s_wake));
     power_vdd_sw(true);
@@ -536,27 +534,27 @@ void bringup_run(void)
 #endif
     buzzer_beep(BUZZER_RESONANT_HZ, 100U);
     delay_ms(1500U);
-    /* Stay awake only briefly, then sleep until BTN1 so the battery lasts.
-     * BTN2 during the status screen reruns the tests first. */
+    // Only stay up for a moment, then sleep until BTN1 to save the battery. BTN2 on the
+    // status screen runs the tests again first.
 #if BRINGUP_AUTO_STANDBY
     while (status_screen_loop(BRINGUP_AWAKE_MS)) { run_all_tests(); }
-    standby_test(false);   /* does not return */
+    standby_test(false);   // never returns
     for (;;) { }
 #else
     for (;;) { (void)status_screen_loop(0U); run_all_tests(); }
 #endif
   }
 
-  /* Power-on: run the tests once, then the Standby test (RTC wake after
-   * BRINGUP_STANDBY_WAKE_S or BTN1). The wake path above reports how the board
-   * woke up and goes back to Standby. */
+  // Power-on: run the tests once, then the Standby test (wakes by RTC after
+  // BRINGUP_STANDBY_WAKE_S, or by BTN1). After that the code above reports what woke it
+  // and goes back to Standby.
   run_all_tests();
 #if BRINGUP_AUTO_STANDBY
-  standby_test(true);   /* does not return */
+  standby_test(true);   // never returns
   for (;;) { }
 #else
-  /* Keep the OLED on with the clock/VBAT/charger screen. BTN1 runs the
-   * Standby test, BTN2 reruns the tests. */
+  // Keep the OLED on with the clock, battery and charger. BTN1 starts the Standby test,
+  // BTN2 runs the tests again.
   for (;;) { (void)status_screen_loop(0U); run_all_tests(); }
 #endif
 }

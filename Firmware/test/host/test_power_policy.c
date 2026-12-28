@@ -1,13 +1,10 @@
-/**
- * @file    test_power_policy.c
- * @brief   PowerPolicy: idle timeouts, busy, USB, empty battery.
- */
+// Power policy: idle timeouts, busy, USB, empty battery.
 #include "test.h"
 #include "power_policy.h"
 #include "config.h"
 
-/* Runs pp_update every 33 ms from t0 to t1; returns the first non-STAY
- * action (and when), or PP_STAY. Counts all non-STAY actions in *count. */
+// Runs pp_update every 33 ms from t0 to t1. Returns the first action that isn't STAY and
+// when it came, or PP_STAY. *count is how many there were.
 static PowerAction run(PowerPolicy *p, uint32_t t0, uint32_t t1, BattState s, bool busy,
                        uint32_t *when, int *count)
 {
@@ -56,7 +53,7 @@ TEST(pp_activity_restarts_the_timer_and_rearms)
   CHECK_EQ_INT(PP_STAY, run(&p, 20000, 49000, BATT_NORMAL, false, 0, 0));
   CHECK_EQ_INT(PP_GOODNIGHT, run(&p, 49000, 52000, BATT_NORMAL, false, &when, &n));
   CHECK(when >= 50000);
-  /* a press during the yawn cancels it, and the next idle stretch fires again */
+  // a press during the yawn cancels it, and it comes again after the next idle stretch
   pp_activity(&p, 52000);
   CHECK_EQ_INT(PP_GOODNIGHT, run(&p, 52000, 90000, BATT_NORMAL, false, &when, &n));
   CHECK_EQ_INT(1, n);
@@ -96,9 +93,9 @@ TEST(pp_unplugged_after_charge_screen_goes_to_sleep)
   PowerPolicy p; uint32_t when = 0;
   pp_init(&p, 0);
   CHECK_EQ_INT(PP_CHARGE_SCREEN, run(&p, 0, 40000, BATT_CHARGING, false, 0, 0));
-  /* Bug seen on the board: the goodnight came in the unplug frame, while the
-   * UI still showed the charging screen, so the UI dropped it and the frog
-   * never slept. Now the unplug starts a fresh idle stretch. */
+  // Bug I saw on the board: goodnight came in the same frame as the unplug, while the UI
+  // was still on the charging screen. The UI dropped it and the frog never slept. Now an
+  // unplug starts a new idle stretch.
   CHECK_EQ_INT(PP_STAY, run(&p, 40000, 69990, BATT_NORMAL, false, 0, 0));
   CHECK_EQ_INT(PP_GOODNIGHT, run(&p, 69990, 75000, BATT_NORMAL, false, &when, 0));
   CHECK(when >= 70000 && when < 70100);
@@ -112,7 +109,7 @@ TEST(pp_plugging_in_restarts_the_idle_time)
   CHECK_EQ_INT(PP_STAY, run(&p, 20000, 49990, BATT_CHARGING, false, 0, 0));
   CHECK_EQ_INT(PP_CHARGE_SCREEN, run(&p, 49990, 60000, BATT_CHARGING, false, &when, 0));
   CHECK(when >= 50000 && when < 50100);
-  /* charging -> full is still USB: nothing restarts */
+  // charging -> full is still USB, nothing restarts
   CHECK_EQ_INT(PP_STAY, run(&p, 60000, 90000, BATT_FULL, false, 0, 0));
 }
 
@@ -124,7 +121,7 @@ TEST(pp_refused_action_comes_again)
   pp_refused(&p, PP_GOODNIGHT);
   CHECK_EQ_INT(PP_GOODNIGHT, pp_update(&p, 30033, BATT_NORMAL, false));
   (void)run(&p, 30066, 60000, BATT_NORMAL, false, 0, &n);
-  CHECK_EQ_INT(0, n);                          /* taken: once only */
+  CHECK_EQ_INT(0, n);                          // the UI took it, so only once
 }
 
 TEST(pp_empty_shuts_down_at_once_even_busy)
@@ -149,9 +146,9 @@ TEST(pp_survives_millis_wrap)
 
 TEST(pp_busy_after_goodnight_starts_a_fresh_stretch)
 {
-  /* Goodnight was sent, then something made the device busy without a
-   * press (midnight began a show during the yawn). After the show the
-   * device must still go to sleep after a full timeout. */
+  // Goodnight went out, then something made the device busy without a press (midnight
+  // started a show during the yawn). It still has to go to sleep a full timeout after
+  // the show.
   PowerPolicy p; uint32_t when = 0; int n;
   pp_init(&p, 0);
   CHECK_EQ_INT(PP_GOODNIGHT, run(&p, 0, 31000, BATT_NORMAL, false, &when, &n));

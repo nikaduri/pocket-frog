@@ -1,7 +1,6 @@
-/**
- * @file    test_frog.c
- * @brief   Frog: action timing, done flags, determinism, and PBM dumps of
- *          key frames (build/test/frog_*.pbm) for eyeballing the look.
+/*
+ * The frog: how long actions take, the done flags, that the same input always looks the
+ * same, and PBM dumps of the main frames (build/test/frog_*.pbm) to look at.
  */
 #include "test.h"
 #include "frog.h"
@@ -40,7 +39,7 @@ static void dump(const Frog *f, uint32_t now, const char *name)
   test_dump_pbm(path, s_fb);
 }
 
-/* Plays an action from t0 and steps the frog at 30 fps up to `until`. */
+// starts an action at t0 and runs the frog at 30 fps until `until`
 static void run(Frog *f, FrogAction a, uint32_t t0, uint32_t until)
 {
   frog_play(f, a, t0);
@@ -54,7 +53,7 @@ TEST(frog_draws_something_in_its_area)
   frog_play(&f, FROG_ACT_IDLE, 0);
   render(&f, 10, 1);
   CHECK(fb_count() > 800);
-  /* nothing in the status bar rows at rest */
+  // nothing in the status bar while it's resting
   for (int x = 0; x < 128; x++) { CHECK((s_fb[x] & 0x7FU) == 0U); }
 }
 
@@ -189,7 +188,7 @@ TEST(frog_dance_follows_the_beat)
   render(&f, 10, 1); h_on = fb_hash();
   render(&f, 210, 1); h_off = fb_hash();
   CHECK(h_on != h_off);
-  render(&f, 1610, 1);         /* four beats later: same pose */
+  render(&f, 1610, 1);         // four beats later, same pose
   CHECK_EQ_INT(h_on, fb_hash());
 }
 
@@ -229,8 +228,8 @@ TEST(frog_dump_preview_frames)
   CHECK(true);
 }
 
-/* FROG_ANIM=1 make test FILTER=frog_anim writes animation strips (many PBM
- * frames in one file) for making preview GIFs. Off by default. */
+// FROG_ANIM=1 make test FILTER=frog_anim writes animation strips (lots of PBM frames in
+// one file) for making GIFs. Off by default.
 static void anim(Frog *f, const char *name, FrogAction a, uint8_t outfit, uint32_t ms, uint32_t step)
 {
   char path[96];
@@ -289,8 +288,8 @@ TEST(frog_anim_dump)
   anim(&f, "idle2", FROG_ACT_IDLE, 0, 40000U, 66U);
 }
 
-/* Nothing outside the frog's 128x55 box (64x27 at half size), and never
- * over the status bar battery, for every action and outfit. */
+// No action or outfit draws outside the frog's 128x55 box (64x27 at half size) or over
+// the battery.
 TEST(frog_stays_in_its_box_and_off_the_battery)
 {
   static const uint8_t outfits[] = { 0, FROG_HAT, FROG_HEADPHONES, FROG_HAT | FROG_HEADPHONES };

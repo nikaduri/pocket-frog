@@ -1,15 +1,11 @@
-/**
- * @file    settime.h
- * @brief   Setting the clock over SWD (the board has no UART input).
+/*
+ * Setting the clock over SWD, since the board has no UART input.
  *
- * Owner: RTC and calendar workstream.
- *
- * `make settime` (tools/settime.py) gets the time from an NTP server,
- * converts it to Georgian time (UTC+4), and at an exact second boundary
- * writes a SetTimeMailbox into the running MCU's RAM over SWD
- * (STM32_Programmer_CLI in hot-plug mode). The awake firmware polls the
- * mailbox every frame and applies it with clock_set(). The mailbox lives in
- * a .noinit RAM section at a fixed address the tool reads from the .map.
+ * `make settime` runs tools/settime.py. It gets the time from an NTP server, converts it
+ * to Georgian time (UTC+4) and, right on a second, writes a SetTimeMailbox into the RAM
+ * of the running MCU using STM32_Programmer_CLI in hot-plug mode. The firmware checks
+ * the mailbox every frame while awake and passes it to clock_set(). It lives in .noinit,
+ * and the tool finds the address in the .map file.
  */
 #ifndef APP_SETTIME_H
 #define APP_SETTIME_H
@@ -18,22 +14,21 @@
 #include <stdbool.h>
 #include "datetime.h"
 
-#define SETTIME_MAGIC 0x54494D45UL   /* "TIME" */
+#define SETTIME_MAGIC 0x54494D45UL   // "TIME"
 
 typedef struct
 {
-  uint32_t magic;      /* SETTIME_MAGIC while a request is pending */
+  uint32_t magic;      // SETTIME_MAGIC while there's a request waiting
   uint16_t year;
   uint8_t  month, day, hour, minute, second;
   uint8_t  pad;
-  uint32_t check;      /* settime_check() of the fields above */
+  uint32_t check;      // settime_check() of the fields above
 } SetTimeMailbox;
 
 uint32_t settime_check(const SetTimeMailbox *m);
 
-/* If the mailbox holds a valid, sane request: copies it to *t, clears the
- * mailbox (magic = 0) and returns true. Otherwise returns false and clears a
- * corrupt mailbox. */
+// If there's a valid, sane request in the mailbox, copies it to *t, clears the mailbox
+// (magic = 0) and returns true. Otherwise false, and a corrupt mailbox gets cleared too.
 bool     settime_take(SetTimeMailbox *m, DateTime *t);
 
-#endif /* APP_SETTIME_H */
+#endif // APP_SETTIME_H

@@ -1,13 +1,8 @@
-/**
- * @file    ssd1306.c
- * @brief   SSD1306 SPI driver. See ssd1306.h.
- *
- * Two ways to draw: SSD1306_Flush() sends a frame buffer the caller owns
- * (the application's Canvas), and the bring-up helpers (Print, DrawPixel,
- * ...) draw into this file's own 1 KB buffer and send it with
- * SSD1306_Update(). Init and Flush never touch that buffer, so with
- * --gc-sections it is not linked into the application at all.
-
+/*
+ * There are two ways to draw. SSD1306_Flush() sends a buffer you own (the app's Canvas).
+ * The bring-up helpers (Print, DrawPixel, ...) use a 1 KB buffer in this file and send
+ * it with SSD1306_Update(). Init and Flush don't touch that buffer, so --gc-sections
+ * drops it from the app.
  */
 #include "ssd1306.h"
 #include "font5x7.h"
@@ -38,7 +33,7 @@ static void oled_window(void)
   oled_cmds(win, sizeof(win));
 }
 
-/* Blank the panel's RAM without a frame buffer: zeros in small chunks. */
+// clear the panel's RAM in small chunks of zeros, no frame buffer needed
 static void oled_clear_ram(void)
 {
   static const uint8_t zeros[32] = {0};
@@ -52,31 +47,31 @@ static void oled_clear_ram(void)
 void SSD1306_Init(void)
 {
   static const uint8_t init_seq[] = {
-    0xAE,             /* display off */
-    0xD5, 0x80,       /* clock divide / osc freq */
-    0xA8, (uint8_t)(SSD1306_HEIGHT - 1U), /* multiplex */
-    0xD3, 0x00,       /* display offset */
-    0x40,             /* start line 0 */
-    0x8D, 0x14,       /* charge pump ON (VCC generated internally) */
-    0x20, 0x00,       /* horizontal addressing mode */
-    0xA1,             /* segment remap (col 127 -> SEG0) */
-    0xC8,             /* COM scan direction remapped */
-    0xDA, (SSD1306_HEIGHT == 64U) ? 0x12 : 0x02, /* COM pins config */
-    0x81, 0xCF,       /* contrast */
-    0xD9, 0xF1,       /* pre-charge (internal charge pump) */
-    0xDB, 0x40,       /* VCOMH deselect */
-    0xA4,             /* display follows RAM */
-    0xA6,             /* normal (not inverted) */
-    0x2E,             /* no scrolling */
+    0xAE,             // display off
+    0xD5, 0x80,       // clock divide / osc freq
+    0xA8, (uint8_t)(SSD1306_HEIGHT - 1U), // multiplex
+    0xD3, 0x00,       // display offset
+    0x40,             // start line 0
+    0x8D, 0x14,       // charge pump on, makes VCC internally
+    0x20, 0x00,       // horizontal addressing mode
+    0xA1,             // segment remap, col 127 is SEG0
+    0xC8,             // COM scan direction flipped
+    0xDA, (SSD1306_HEIGHT == 64U) ? 0x12 : 0x02, // COM pins config
+    0x81, 0xCF,       // contrast
+    0xD9, 0xF1,       // pre-charge, for the internal charge pump
+    0xDB, 0x40,       // VCOMH deselect
+    0xA4,             // show what's in RAM
+    0xA6,             // not inverted
+    0x2E,             // no scrolling
   };
   spi_init();
   gpio_set(OLED_CS_PORT, OLED_CS_PIN);
-  /* RES# is released by the RC network after VDD_SW comes up. */
+  // the RC lets go of RES# after VDD_SW comes up
   delay_ms(50U);
 
   oled_cmds(init_seq, sizeof(init_seq));
   oled_clear_ram();
-  delay_ms(100U);  /* charge pump settle before panel on */
+  delay_ms(100U);  // let the charge pump settle before turning the panel on
   SSD1306_DisplayOn(true);
 }
 

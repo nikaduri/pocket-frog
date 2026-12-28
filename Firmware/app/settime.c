@@ -1,8 +1,6 @@
-/**
- * @file    settime.c
- * @brief   See settime.h. The check is 32-bit FNV-1a over the 12 bytes
- *          magic (LE), year (LE), month, day, hour, minute, second, pad,
- *          the same as tools/settime.py.
+/*
+ * The check is 32-bit FNV-1a over 12 bytes: magic (LE), year (LE), month, day, hour,
+ * minute, second, pad. tools/settime.py has to do the same.
  */
 #include "settime.h"
 #include "calendar.h"
@@ -35,14 +33,14 @@ uint32_t settime_check(const SetTimeMailbox *m)
 
 bool settime_take(SetTimeMailbox *m, DateTime *t)
 {
-  /* volatile: the debugger writes this RAM behind the compiler's back */
+  // volatile because the debugger writes here without the compiler knowing
   volatile SetTimeMailbox *v = m;
   SetTimeMailbox c;
   DateTime req;
 
   if (v->magic != SETTIME_MAGIC)
   {
-    if (v->magic != 0U) { v->magic = 0U; }   /* power-up garbage; leave the fields alone */
+    if (v->magic != 0U) { v->magic = 0U; }   // garbage from power-up, don't touch the fields
     return false;
   }
   c.magic = v->magic; c.year = v->year; c.month = v->month; c.day = v->day;

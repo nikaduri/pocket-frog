@@ -1,8 +1,4 @@
-/**
- * @file    rv3028.c
- * @brief   Minimal RV-3028-C7 driver. See rv3028.h.
-
- */
+// small RV-3028-C7 driver
 #include "rv3028.h"
 #include <string.h>
 
@@ -71,9 +67,8 @@ int RV3028_SetTime(const RV3028_Time *t)
 
 int RV3028_ClearStatus(uint8_t flags)
 {
-  /* Flags clear on a written 0 and ignore a written 1 (EEbusy is read-only),
-   * so one plain write clears exactly these. A read-modify-write could
-   * wipe a flag that gets set between the read and the write. */
+  // Writing 0 clears a flag, writing 1 does nothing (EEbusy is read-only), so one write
+  // clears just these. Read-modify-write could wipe a flag that gets set in between.
   return RV3028_WriteReg(RV3028_REG_STATUS, (uint8_t)~(flags & 0x7FU));
 }
 
@@ -98,7 +93,7 @@ int RV3028_ConfigureBackup(bool *eeprom_written)
 
   *eeprom_written = false;
 
-  /* 24 h mode */
+  // 24 h mode
   st = RV3028_UpdateBits(RV3028_REG_CTRL2, RV3028_CTRL2_12_24, 0x00U);
   if (st != 0) { return st; }
 
@@ -106,23 +101,23 @@ int RV3028_ConfigureBackup(bool *eeprom_written)
   if (st == 0) { st = RV3028_ReadReg(RV3028_REG_EE_CLKOUT, &cur_clk); }
   if (st != 0) { return st; }
 
-  /* Keep EEOffset[0] (bit 7) and TCR; trickle charger OFF (BT1 is a primary
-   * cell), FEDE=1 (manual: always 1), BSM = direct switching (a 1.5 V cell is
-   * below the 2.0 V threshold of level switching mode), no BSIE. */
+  // Keep EEOffset[0] (bit 7) and TCR. Trickle charger off because BT1 isn't
+  // rechargeable, FEDE=1 (the manual says always), BSM = direct switching (1.5 V is
+  // under the 2.0 V that level switching needs), no BSIE.
   want_bkp = (uint8_t)((cur_bkp & 0x83U) | RV3028_BKP_FEDE | RV3028_BKP_BSM_DSM);
   want_bkp &= (uint8_t)~(RV3028_BKP_TCE | RV3028_BKP_BSIE);
 
-  /* CLKOUT is not used on this board, but it leaves the factory running at
-   * 32.768 kHz, which costs about 1 uA (manual: IDD = C x V x f), ten times
-   * the rest of the 3 V domain in Shutdown. Off: CLKOE = 0 and FD = 111.
-   * PORIE stays as it is (0: no interrupt on power-on reset). */
+  /* We don't use CLKOUT but it comes from the factory running at 32.768 kHz, which costs
+   * about 1 uA (IDD = C x V x f in the manual). That's ten times everything else on 3 V
+   * in Shutdown. So off: CLKOE = 0 and FD = 111. PORIE stays as it is (0, no interrupt
+   * on power-on reset). */
   want_clk = (uint8_t)((cur_clk & (uint8_t)~(RV3028_CLK_CLKOE | RV3028_CLK_FD_MASK)) | RV3028_CLK_FD_OFF);
 
   if ((want_bkp == cur_bkp) && (want_clk == cur_clk)) { return 0; }
 
-  /* EEPROM update procedure (App manual 4.6): EERD=1, write the RAM
-   * mirrors, EECMD=00h then 11h (update all configuration EEPROM), wait
-   * EEbusy=0, EERD=0. The RAM mirrors act at once. */
+  // EEPROM update from the App manual 4.6: EERD=1, write the RAM mirrors, EECMD=00h then
+  // 11h (update all configuration EEPROM), wait for EEbusy=0, EERD=0. The RAM mirrors
+  // work right away.
   st = RV3028_UpdateBits(RV3028_REG_CTRL1, RV3028_CTRL1_EERD, RV3028_CTRL1_EERD);
   if (st == 0) { st = rv3028_wait_ee_idle(); }
   if (st == 0) { st = RV3028_WriteReg(RV3028_REG_EE_BACKUP, want_bkp); }
@@ -142,7 +137,7 @@ int RV3028_StartCountdown(uint16_t seconds)
 
   if ((seconds == 0U) || (seconds > 4095U)) { return -4; }
 
-  /* Stop timer, disable its interrupt, clear TF. */
+  // stop the timer, turn off its interrupt, clear TF
   st = RV3028_UpdateBits(RV3028_REG_CTRL1, RV3028_CTRL1_TE, 0x00U);
   if (st == 0) { st = RV3028_UpdateBits(RV3028_REG_CTRL2, RV3028_CTRL2_TIE, 0x00U); }
   if (st == 0) { st = RV3028_ClearStatus(RV3028_STATUS_TF); }
@@ -151,7 +146,7 @@ int RV3028_StartCountdown(uint16_t seconds)
   tv[1] = (uint8_t)((seconds >> 8) & 0x0FU);
   if (st == 0) { st = RV3028_Write(RV3028_REG_TIMER0, tv, 2U); }
 
-  /* Single shot (TRPT=0), 1 Hz clock, interrupt on INT, then start. */
+  // single shot (TRPT=0), 1 Hz, interrupt on INT, then start
   if (st == 0)
   {
     st = RV3028_UpdateBits(RV3028_REG_CTRL1,
@@ -178,10 +173,10 @@ int RV3028_SetDateAlarm(uint8_t date, uint8_t hour, uint8_t min)
 
   st = RV3028_UpdateBits(RV3028_REG_CTRL2, RV3028_CTRL2_AIE, 0x00U);
   if (st == 0) { st = RV3028_ClearStatus(RV3028_STATUS_AF); }
-  /* WADA=1: the weekday/date alarm register holds a date. */
+  // WADA=1: the weekday/date alarm register is a date
   if (st == 0) { st = RV3028_UpdateBits(RV3028_REG_CTRL1, RV3028_CTRL1_WADA, RV3028_CTRL1_WADA); }
 
-  /* AE_x bit 7 = 0 means "compare this field". */
+  // bit 7 (AE_x) = 0 means compare this field
   a[0] = bin2bcd(min);
   a[1] = bin2bcd(hour);
   a[2] = bin2bcd(date);
@@ -202,8 +197,8 @@ int RV3028_DisableAlarm(void)
 void RV3028_TimeFromBuild(RV3028_Time *t)
 {
   static const char months[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
-  const char *d = __DATE__;   /* "Mmm dd yyyy" */
-  const char *tm = __TIME__;  /* "hh:mm:ss"    */
+  const char *d = __DATE__;   // "Mmm dd yyyy"
+  const char *tm = __TIME__;  // "hh:mm:ss"
   uint8_t m = 1U;
 
   for (uint8_t i = 0U; i < 12U; i++)
@@ -217,7 +212,7 @@ void RV3028_TimeFromBuild(RV3028_Time *t)
   t->min     = (uint8_t)((tm[3] - '0') * 10 + (tm[4] - '0'));
   t->sec     = (uint8_t)((tm[6] - '0') * 10 + (tm[7] - '0'));
   {
-    /* Sakamoto's day-of-week, 0 = Sunday */
+    // Sakamoto's day of week, 0 = Sunday
     static const uint8_t k[12] = {0U, 3U, 2U, 5U, 0U, 3U, 5U, 1U, 4U, 6U, 2U, 4U};
     uint16_t y = (uint16_t)(t->year - ((t->month < 3U) ? 1U : 0U));
     t->weekday = (uint8_t)((y + y / 4U - y / 100U + y / 400U + k[t->month - 1U] + t->date) % 7U);

@@ -1,8 +1,7 @@
-/**
- * @file    test.h
- * @brief   Minimal host unit-test framework (no dependencies).
+/*
+ * Tiny unit test framework for the PC, no dependencies.
  *
- * Write a test anywhere under test/host/test_*.c:
+ * Put a test in any test/host/test_*.c:
  *
  *   #include "test.h"
  *   #include "datetime.h"
@@ -13,10 +12,9 @@
  *     CHECK_EQ_INT(29, dt_days_in_month(2028, 2));
  *   }
  *
- * Tests register themselves (constructor attribute) and test_main.c runs
- * them all: `make test`, or `make test FILTER=datetime` for a subset. A
- * failed CHECK reports the file and line and the test continues; the run
- * exits non-zero if anything failed.
+ * Tests register themselves (constructor attribute) and test_main.c runs them all with
+ * `make test`, or some of them with `make test FILTER=datetime`. A failed CHECK prints
+ * the file and line and the test goes on. The exit code is non-zero if anything failed.
  */
 #ifndef TEST_H
 #define TEST_H
@@ -51,12 +49,12 @@ void test_fail_str(const char *file, int line, const char *expr, const char *exp
        if ((e_ == NULL) || (a_ == NULL) || (strcmp(e_, a_) != 0))           \
        { test_fail_str(__FILE__, __LINE__, #actual, e_, a_); } } while (0)
 
-/* Stops the current test after a failed precondition. */
+// stops this test if something it needs isn't there
 #define REQUIRE(cond) \
   do { if (!(cond)) { test_fail(__FILE__, __LINE__, #cond); return; } } while (0)
 
-/* Writes a 128x64 frame buffer (SSD1306 page layout) as a PBM image, for
- * eyeballing UI and frog frames: test_dump_pbm("build/test/home.pbm", buf). */
+// Saves a 128x64 frame buffer (SSD1306 page layout) as a PBM image, to look at the UI
+// and frog: test_dump_pbm("build/test/home.pbm", buf).
 void test_dump_pbm(const char *path, const uint8_t *fb);
 
-#endif /* TEST_H */
+#endif // TEST_H

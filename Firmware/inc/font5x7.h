@@ -1,8 +1,4 @@
-/**
- * @file    font5x7.h
- * @brief   Classic 5x7 ASCII font (0x20..0x7E), column-major, LSB = top row.
-
- */
+// The classic 5x7 ASCII font, 0x20..0x7E, stored by column with the LSB on top.
 #ifndef FONT5X7_H_INCLUDED
 #define FONT5X7_H_INCLUDED
 
@@ -15,4 +11,4 @@
 
 extern const uint8_t font5x7[FONT5X7_LAST - FONT5X7_FIRST + 1U][FONT5X7_W];
 
-#endif /* FONT5X7_H_INCLUDED */
+#endif // FONT5X7_H_INCLUDED

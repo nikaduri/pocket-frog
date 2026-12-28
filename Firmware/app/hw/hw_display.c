@@ -1,9 +1,6 @@
-/**
- * @file    hw_display.c
- * @brief   DisplayPort on the SSD1306 driver. Graphics and UI workstream.
- *
- * The application's Canvas buffer is sent as is (it already uses the
- * SSD1306 page layout), so there is only one 1 KB frame buffer in RAM.
+/*
+ * DisplayPort on top of the SSD1306 driver. The Canvas buffer already has the SSD1306
+ * page layout, so it's sent as is and we only need one 1 KB frame buffer.
  */
 #include "hw.h"
 #include "ssd1306.h"

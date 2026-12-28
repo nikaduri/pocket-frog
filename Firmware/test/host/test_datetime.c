@@ -1,15 +1,13 @@
-/**
- * @file    test_datetime.c
- * @brief   DateTime tests. The reference ("oracle") here is deliberately
- *          naive and independent of datetime.c: it walks the calendar one
- *          day at a time with its own month table, starting from a weekday
- *          and second count checked against Python's datetime.
+/*
+ * DateTime tests. The reference here is simple on purpose and shares nothing with
+ * datetime.c: it goes through the calendar day by day with its own month table, starting
+ * from a weekday and second count I checked with Python's datetime.
  */
 #include "test.h"
 #include "datetime.h"
 #include "rng.h"
 
-/* ------------------------------------------------------------ the oracle */
+// the reference
 static const uint8_t k_mdays[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
 
 static int oracle_leap(int y) { return ((y % 4 == 0) && (y % 100 != 0)) || (y % 400 == 0); }
@@ -33,12 +31,12 @@ static bool same(const DateTime *a, const DateTime *b)
          (a->hour == b->hour) && (a->minute == b->minute) && (a->second == b->second);
 }
 
-/* ------------------------------------------------------------ leap, months */
+// leap years and months
 TEST(datetime_leap_years)
 {
   for (int y = 1900; y <= 2400; y++) { CHECK_EQ_INT(oracle_leap(y), dt_is_leap((uint16_t)y)); }
-  CHECK(dt_is_leap(2000));          /* divisible by 400 */
-  CHECK(!dt_is_leap(2100));         /* divisible by 100 only */
+  CHECK(dt_is_leap(2000));          // divisible by 400
+  CHECK(!dt_is_leap(2100));         // divisible by 100 only
   CHECK(dt_is_leap(2028));
   CHECK(!dt_is_leap(2026));
   CHECK(!dt_is_leap(2027));
@@ -77,7 +75,7 @@ TEST(datetime_is_valid_fields)
   t = mk(2026, 4, 31, 0, 0, 0);     CHECK(!dt_is_valid(&t));
   t = mk(2026, 1, 1, 24, 0, 0);     CHECK(!dt_is_valid(&t));
   t = mk(2026, 1, 1, 0, 60, 0);     CHECK(!dt_is_valid(&t));
-  t = mk(2026, 1, 1, 0, 0, 60);     CHECK(!dt_is_valid(&t));   /* no leap seconds */
+  t = mk(2026, 1, 1, 0, 0, 60);     CHECK(!dt_is_valid(&t));   // no leap seconds
   t = mk(2026, 1, 1, 255, 255, 255); CHECK(!dt_is_valid(&t));
 }
 
@@ -96,15 +94,15 @@ TEST(datetime_validity_of_every_day_of_the_century)
   }
 }
 
-/* ------------------------------------------------------------ known points */
+// known dates
 TEST(datetime_known_reference_points)
 {
-  /* Second counts and weekdays from Python's datetime. */
+  // second counts and weekdays from Python's datetime
   struct { DateTime t; uint32_t s; uint8_t wd; } k[] = {
-    { { 2000, 1, 1, 0, 0, 0 },     0UL,          6 },   /* Saturday */
-    { { 2026, 12, 12, 0, 0, 0 },   850348800UL,  6 },   /* Saturday */
-    { { 2026, 12, 20, 0, 0, 0 },   851040000UL,  0 },   /* Sunday */
-    { { 2099, 12, 31, 0, 0, 0 },   3155673600UL, 4 },   /* Thursday */
+    { { 2000, 1, 1, 0, 0, 0 },     0UL,          6 },   // Saturday
+    { { 2026, 12, 12, 0, 0, 0 },   850348800UL,  6 },   // Saturday
+    { { 2026, 12, 20, 0, 0, 0 },   851040000UL,  0 },   // Sunday
+    { { 2099, 12, 31, 0, 0, 0 },   3155673600UL, 4 },   // Thursday
   };
   for (unsigned i = 0; i < sizeof(k) / sizeof(k[0]); i++)
   {
@@ -124,11 +122,11 @@ TEST(datetime_known_reference_points)
   }
 }
 
-/* ------------------------------------------------------------ every day */
+// every day
 TEST(datetime_every_day_2000_to_2099_matches_the_oracle)
 {
   uint32_t secs = 0U;
-  int wd = 6;                 /* 2000-01-01 was a Saturday */
+  int wd = 6;                 // 2000-01-01 was a Saturday
   int days = 0;
 
   for (int y = 2000; y <= 2099; y++)
@@ -145,7 +143,7 @@ TEST(datetime_every_day_2000_to_2099_matches_the_oracle)
         REQUIRE(dt_from_seconds(secs, &back));
         CHECK(same(&back, &t));
 
-        /* the last second of the day */
+        // the last second of the day
         t = mk(y, m, d, 23, 59, 59);
         REQUIRE(dt_to_seconds(&t, &s));
         CHECK_EQ_INT(secs + 86399UL, s);
@@ -162,14 +160,14 @@ TEST(datetime_every_day_2000_to_2099_matches_the_oracle)
   CHECK_EQ_INT(36525, days);
   {
     DateTime t;
-    CHECK(!dt_from_seconds(secs, &t));          /* 2100-01-01: out of range */
+    CHECK(!dt_from_seconds(secs, &t));          // 2100-01-01, out of range
     CHECK(!dt_from_seconds(0xFFFFFFFFUL, &t));
   }
 }
 
 TEST(datetime_every_second_of_rollover_days)
 {
-  /* Every second of a few days around month, year and leap rollovers. */
+  // every second of a few days around the end of a month, a year and Feb 29
   static const int days[][3] = {
     { 2026, 12, 19 }, { 2026, 12, 20 }, { 2026, 12, 31 }, { 2027, 1, 1 },
     { 2028, 2, 28 },  { 2028, 2, 29 },  { 2028, 3, 1 },   { 2027, 2, 28 },
@@ -210,7 +208,7 @@ TEST(datetime_to_seconds_rejects_invalid)
   CHECK(!dt_from_seconds(0U, NULL));
 }
 
-/* ------------------------------------------------------------ compare */
+// compare
 TEST(datetime_compare)
 {
   DateTime a = mk(2026, 12, 20, 0, 0, 0), b = a;
@@ -240,7 +238,7 @@ TEST(datetime_compare_agrees_with_seconds)
   }
 }
 
-/* ------------------------------------------------------------ add seconds */
+// add seconds
 TEST(datetime_add_seconds_rollovers)
 {
   DateTime t = mk(2026, 12, 31, 23, 59, 59), want = mk(2027, 1, 1, 0, 0, 0);
@@ -279,7 +277,7 @@ TEST(datetime_add_seconds_range_limits)
   CHECK(!dt_add_seconds(&t, INT32_MAX)); CHECK(same(&t, &keep));
   t = mk(2050, 1, 1, 0, 0, 0); keep = t;
   CHECK(!dt_add_seconds(&t, INT32_MIN)); CHECK(same(&t, &keep));
-  t = mk(2026, 2, 30, 0, 0, 0); keep = t;                  /* invalid input */
+  t = mk(2026, 2, 30, 0, 0, 0); keep = t;                  // bad input
   CHECK(!dt_add_seconds(&t, 1)); CHECK(same(&t, &keep));
   CHECK(!dt_add_seconds(NULL, 1));
 }
@@ -294,7 +292,7 @@ TEST(datetime_add_seconds_random_against_seconds)
     DateTime t, want;
     int64_t target;
     bool ok;
-    if (i & 1) { d /= (int32_t)(1 + (rng_next(&r) % 100000U)); }    /* many small deltas too */
+    if (i & 1) { d /= (int32_t)(1 + (rng_next(&r) % 100000U)); }    // lots of small steps too
     REQUIRE(dt_from_seconds(s, &t));
     target = (int64_t)s + d;
     ok = dt_add_seconds(&t, d);
@@ -310,7 +308,7 @@ TEST(datetime_add_seconds_random_against_seconds)
   }
 }
 
-/* ------------------------------------------------------------ BCD */
+// BCD
 TEST(datetime_bcd)
 {
   for (int v = 0; v <= 99; v++)
@@ -328,7 +326,7 @@ TEST(datetime_bcd)
     bool valid = ((b & 0x0F) <= 9) && ((b >> 4) <= 9);
     CHECK_EQ_INT(valid, dt_bcd_is_valid((uint8_t)b));
   }
-  /* total for garbage: defined value, no UB */
+  // garbage in, still a defined value out
   CHECK_EQ_INT(165, dt_bcd_to_bin(0xFF));
 }
 

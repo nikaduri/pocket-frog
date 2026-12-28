@@ -1,7 +1,3 @@
-/**
- * @file    fake_nv.c
- * @brief   See fake_nv.h.
- */
 #include "fake_nv.h"
 #include <string.h>
 

@@ -1,18 +1,16 @@
-/**
- * @file    test_clock_sim.c
- * @brief   Multi-year sleep/wake simulations of the device on the simulated
- *          RV-3028: every birthday and New Year from 2026 to 2099 must start
- *          exactly once, at its start (00:00; New Year 23:59:54 on Dec 31
- *          for the live 3-2-1), and never on a wrong day.
+/*
+ * Runs the device for years on the simulated RV-3028. Every birthday and New Year from
+ * 2026 to 2099 has to start exactly once, on time (00:00, or 23:59:54 on Dec 31 for the
+ * live 3-2-1), and never on a wrong day.
  *
- * The device model follows app/hw/app_main.c: wake (button or RTC INT),
- * boot delay, clock_refresh, clock_wake_cause on an RTC wake, silent sleep
- * for false alarms and polls, otherwise awake for a while refreshing once a
- * second (watching clock_event_began), then clock_arm_for_sleep.
+ * It works like app/hw/app_main.c: wake up (button or RTC INT), boot delay,
+ * clock_refresh, clock_wake_cause if it was the RTC, back to sleep for false alarms and
+ * polls. Otherwise it stays awake for a while, refreshing once a second and watching
+ * clock_event_began, and then calls clock_arm_for_sleep.
  *
- * "Automatic start" = CLOCK_WAKE_EVENT or clock_event_began. A button wake
- * on an event day also plays the show (that is the BTN1 replay path), and
- * counts as "seen" for a start it lands on, but never as automatic.
+ * "Automatic" means CLOCK_WAKE_EVENT or clock_event_began. Pressing a button on an event
+ * day also plays the show, so that counts as seen if it lands on a start, but not as
+ * automatic.
  */
 #include "test.h"
 #include "clock.h"
@@ -24,11 +22,11 @@
 
 typedef struct
 {
-  uint32_t secs;        /* event start, seconds since 2000 */
+  uint32_t secs;        // when it starts, seconds since 2000
   EventKind kind;
-  int      automatic;   /* automatic starts reported for it */
-  bool     seen_by_btn; /* a button wake landed in its first seconds */
-  bool     untrusted;   /* the clock was not trusted around it */
+  int      automatic;   // how many automatic starts it got
+  bool     seen_by_btn; // a button wake landed in its first seconds
+  bool     untrusted;   // the clock wasn't trusted around it
 } Start;
 
 typedef struct
@@ -38,14 +36,14 @@ typedef struct
   uint32_t rng;
   Start    starts[MAX_STARTS];
   int      n_starts;
-  int      wrong;        /* automatic starts that matched no event start */
-  int      late;         /* automatic starts more than 3 s after the start */
+  int      wrong;        // automatic starts without an event
+  int      late;         // automatic starts more than 3 s late
   int      wakes, rtc_wakes, false_alarms, polls, btn_wakes;
   int      bad_false_alarm;
-  /* model knobs */
-  uint32_t press_every_s;   /* mean time between button presses, 0 = never */
-  uint16_t max_latency_ms;  /* random I2C call time 0..this */
-  bool     glitches;        /* random 1..2 failed calls before some wakes */
+  // knobs
+  uint32_t press_every_s;   // average time between presses, 0 = never
+  uint16_t max_latency_ms;  // each I2C call takes 0..this, random
+  bool     glitches;        // 1 or 2 failed calls before some wakes
 } Sim;
 
 static Sim s;
@@ -56,7 +54,7 @@ static void sim_starts(Sim *m, int y0, int y1)
   for (int y = y0; y <= y1; y++)
   {
     DateTime ny = { (uint16_t)y, 1, 1, 0, 0, 0 }, bd = { (uint16_t)y, 12, 20, 0, 0, 0 };
-    m->starts[m->n_starts].secs = fake_rtc_secs_of(&ny) - CFG_NEWYEAR_LEAD_S;   /* Dec 31 23:59:54 */
+    m->starts[m->n_starts].secs = fake_rtc_secs_of(&ny) - CFG_NEWYEAR_LEAD_S;   // Dec 31 23:59:54
     m->starts[m->n_starts].kind = EVENT_NEW_YEAR;
     m->n_starts++;
     m->starts[m->n_starts].secs = fake_rtc_secs_of(&bd);
@@ -95,8 +93,7 @@ static void set_latency(Sim *m)
   if (m->glitches && (rng_below(&m->rng, 8U) == 0U)) { m->f.fail_next = 1 + (int)rng_below(&m->rng, 2U); }
 }
 
-/* Time until the next button press, sometimes aimed at a few seconds
- * around a midnight to stress the edges. */
+// when the next press comes, sometimes on purpose within a few seconds of midnight
 static uint64_t next_press_ms(Sim *m)
 {
   uint64_t gap;
@@ -104,7 +101,7 @@ static uint64_t next_press_ms(Sim *m)
   gap = 1000ULL + (uint64_t)rng_below(&m->rng, 2U * m->press_every_s) * 1000ULL + rng_below(&m->rng, 1000U);
   if (rng_below(&m->rng, 4U) == 0U)
   {
-    /* land within +-90 s of the next midnight */
+    // within +-90 s of the next midnight
     uint32_t to_midnight = 86400U - (m->f.secs % 86400U);
     int32_t off = (int32_t)rng_below(&m->rng, 181U) - 90;
     int64_t t = ((int64_t)to_midnight + off) * 1000LL - (int64_t)m->f.phase_ms + (int64_t)rng_below(&m->rng, 1000U);
@@ -124,9 +121,9 @@ static void sim_run(Sim *m, uint32_t until_secs)
     EventKind k = EVENT_NONE;
     uint32_t awake_s;
 
-    if (!rtc && (press_ms >= left_ms)) { break; }      /* reached the end asleep */
+    if (!rtc && (press_ms >= left_ms)) { break; }      // slept until the end
     m->wakes++;
-    fake_rtc_advance_ms(&m->f, 20U + rng_below(&m->rng, 600U));    /* boot */
+    fake_rtc_advance_ms(&m->f, 20U + rng_below(&m->rng, 600U));    // boot
     set_latency(m);
     clock_init(&m->c, &m->f.port);
     (void)clock_refresh(&m->c);
@@ -155,7 +152,7 @@ static void sim_run(Sim *m, uint32_t until_secs)
       }
     }
 
-    /* silent wakes go straight back to sleep (app_main step 3) */
+    // silent wakes go straight back to sleep (step 3 in app_main)
     if (rtc && (cw != CLOCK_WAKE_EVENT)) { awake_s = 0U; }
     else { awake_s = 1U + rng_below(&m->rng, 240U); }
 
@@ -184,8 +181,8 @@ static void sim_init(Sim *m, const DateTime *t, uint32_t seed)
   (void)clock_arm_for_sleep(&m->c, false);
 }
 
-/* Every start in [from, to) must be reported exactly once, unless a button
- * wake landed on it first (then at most once). */
+// Every start in [from, to) has to be reported exactly once, or at most once if a button
+// wake got there first.
 static void check_starts(Sim *m, uint32_t from, uint32_t to)
 {
   int checked = 0;
@@ -217,9 +214,8 @@ TEST(clock_sim_alarm_only_2026_to_2099)
   sim_starts(&s, 2026, 2099);
   sim_run(&s, fake_rtc_secs_of(&end));
   check_starts(&s, fake_rtc_secs_of(&t0), fake_rtc_secs_of(&end));
-  /* 11 monthly false alarms a year for the birthday (day 20), and the
-   * silent 23:59 wake on Dec 31 before the New Year start (the countdown
-   * then wakes us at 23:59:54) */
+  // 11 false alarms a year for the birthday (the 20th of the other months), plus the
+  // silent wake at 23:59 on Dec 31, where the countdown takes over until 23:59:54
   CHECK_EQ_INT(73 * 11 + 73, s.false_alarms);
   CHECK_EQ_INT(73 * 2 + 1, s.rtc_wakes - s.false_alarms);
   CHECK_EQ_INT(0, s.btn_wakes);
@@ -247,7 +243,7 @@ TEST(clock_sim_random_presses_latency_and_glitches_2026_to_2099)
 
 TEST(clock_sim_presses_every_few_minutes_around_events)
 {
-  /* Very busy weeks around each event in a few years. */
+  // really busy weeks around the events, for a few years
   for (int y = 2026; y <= 2032; y++)
   {
     DateTime t0 = { (uint16_t)y, 12, 16, 0, 0, 0 }, end = { (uint16_t)(y + 1), 1, 4, 0, 0, 0 };
@@ -263,9 +259,9 @@ TEST(clock_sim_presses_every_few_minutes_around_events)
 
 TEST(clock_sim_power_loss_and_reset)
 {
-  /* Power lost mid-2028; the clock is wrong (2000) until someone sets it
-   * months later. No start may be reported while it is wrong, and every
-   * start after the fix is reported exactly once. */
+  // Power is lost in the middle of 2028 and the clock is wrong (2000) until someone sets
+  // it months later. Nothing may start while it's wrong, and after that everything
+  // exactly once.
   DateTime t0 = { 2027, 3, 1, 9, 0, 0 }, loss = { 2028, 6, 1, 12, 0, 0 }, fix = { 2029, 2, 10, 10, 0, 0 };
   DateTime end = { 2034, 1, 2, 0, 0, 0 };
   uint32_t loss_s = fake_rtc_secs_of(&loss), fix_s = fake_rtc_secs_of(&fix);
@@ -277,7 +273,7 @@ TEST(clock_sim_power_loss_and_reset)
     uint32_t true_now = s.f.secs;
     int before_wrong = s.wrong;
     fake_rtc_power_loss(&s.f);
-    /* run the device on the wrong clock until the true time reaches `fix` */
+    // run on the wrong clock until the real time gets to `fix`
     while (true_now + (uint32_t)(s.f.secs) < fix_s)
     {
       uint32_t from = s.f.secs;
@@ -294,9 +290,9 @@ TEST(clock_sim_power_loss_and_reset)
         s.starts[i].untrusted = true;
       }
     }
-    /* with PORF set nothing is armed: no RTC wakes on the wrong clock */
+    // PORF is set, so nothing is armed and the RTC never wakes us
     CHECK(!s.f.alarm_on);
-    /* someone sets the right time */
+    // someone sets the time
     {
       DateTime now;
       Clock c2;
@@ -317,13 +313,13 @@ TEST(clock_sim_dead_bus_never_celebrates_on_a_wrong_day)
   sim_init(&s, &t0, 5U);
   s.press_every_s = 3600U;
   sim_starts(&s, 2026, 2027);
-  s.f.dead = true;                       /* RTC never answers again */
+  s.f.dead = true;                       // the RTC never answers again
   sim_run(&s, fake_rtc_secs_of(&end));
   CHECK_EQ_INT(0, s.wrong);
   for (int i = 0; i < s.n_starts; i++)
   {
-    /* the alarm armed before the bus died still wakes us for Dec 20, but
-     * an unreadable clock is never trusted, so nothing is reported */
+    // The alarm from before the bus died still wakes us on Dec 20, but we can't read the
+    // clock, so nothing gets reported.
     CHECK_EQ_INT(0, s.starts[i].automatic);
   }
 }
@@ -337,7 +333,7 @@ TEST(clock_sim_empty_battery_polls_every_minute)
   clock_init(&s.c, &s.f.port);
   (void)clock_refresh(&s.c);
   (void)clock_arm_for_sleep(&s.c, true);
-  for (int i = 0; i < 6 * 60; i++)                       /* 6 hours across midnight */
+  for (int i = 0; i < 6 * 60; i++)                       // 6 hours, over midnight
   {
     EventKind k;
     ClockWake w;
@@ -352,16 +348,15 @@ TEST(clock_sim_empty_battery_polls_every_minute)
     else if (w == CLOCK_WAKE_EVENT) { events++; CHECK_EQ_INT(EVENT_BIRTHDAY, k); }
     else { CHECK(w == CLOCK_WAKE_FALSE_ALARM); }
     CHECK(!fake_rtc_int_low(&s.f));
-    (void)clock_arm_for_sleep(&s.c, true);              /* still empty, no USB */
+    (void)clock_arm_for_sleep(&s.c, true);              // still empty, no USB
   }
   CHECK(polls >= 6 * 60 - 3);
-  CHECK(events <= 2);   /* app_main ignores these at 0 %, but they are on the right day */
+  CHECK(events <= 2);   // app_main ignores these at 0 %, but at least the day is right
 }
 
 TEST(clock_sim_presses_around_events_with_the_manual_countdown_timing)
 {
-  /* Same as above with the countdown's first period as the application
-   * manual gives it (n s .. n s + 15.6 ms). */
+  // same as above with the first countdown period from the manual (n s .. n s + 15.6 ms)
   for (int y = 2026; y <= 2032; y++)
   {
     DateTime t0 = { (uint16_t)y, 12, 16, 0, 0, 0 }, end = { (uint16_t)(y + 1), 1, 4, 0, 0, 0 };

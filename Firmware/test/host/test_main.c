@@ -1,7 +1,4 @@
-/**
- * @file    test_main.c
- * @brief   Runner for the host unit tests. See test.h.
- */
+// Runs the tests, see test.h.
 #include "test.h"
 #include <stdlib.h>
 

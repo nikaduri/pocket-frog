@@ -1,7 +1,3 @@
-/**
- * @file    calendar.c
- * @brief   See calendar.h.
- */
 #include "calendar.h"
 #include "config.h"
 
@@ -41,9 +37,9 @@ bool cal_age(const DateTime *now, uint8_t *age)
   return true;
 }
 
-/* Start of event i in year y: its midnight, minus the lead for New Year
- * (so New Year y starts on Dec 31 of y - 1). False when the event's day or
- * its start is outside the RTC range. */
+// When event i starts in year y: midnight, minus the lead for New Year (so New Year y
+// really starts on Dec 31 of y - 1). False if the day or the start is outside what the
+// RTC can hold.
 static bool event_start(unsigned i, uint16_t y, DateTime *start)
 {
   DateTime m = { y, k_events[i].month, k_events[i].day, 0U, 0U, 0U };
@@ -62,8 +58,8 @@ bool cal_next_event(const DateTime *now, DateTime *start, EventKind *kind)
 
   if ((start == 0) || !cal_time_is_sane(now)) { return false; }
 
-  /* Every event start in this year and the next; keep the earliest one
-   * strictly after now. A start past the RTC range is invalid and skipped. */
+  // go through all the starts this year and next, keep the earliest one after now.
+  // Anything past the RTC range is invalid and gets skipped.
   for (uint16_t y = now->year; y <= (uint16_t)(now->year + 1U); y++)
   {
     for (unsigned i = 0U; i < N_EVENTS; i++)

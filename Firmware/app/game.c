@@ -1,18 +1,15 @@
-/**
- * @file    game.c
- * @brief   See game.h.
- *
- * The world uses the runner's own units: x in px of a 600 px wide view,
- * the frog's top y in px of a 150 px high one (ground 93), speeds in px per
- * 1/60 s step. Screen x = world x / 4; heights above ground / 3.
+/*
+ * Works in the original game's units: x in px of a 600 px wide view, y is the top of the
+ * frog in a 150 px high one (ground is 93), speeds in px per 1/60 s step. On screen
+ * that's x / 4, and heights above the ground / 3.
  */
 #include "game.h"
 #include "rng.h"
 #include "config.h"
 #include <string.h>
 
-/* ------------------------------------------------------------ art */
-/* w, h, then rows MSB first (1 = lit), padded to whole bytes. */
+// art
+// w, h, then the rows, MSB first, 1 = lit, padded to whole bytes
 static const uint8_t k_run1[] = { 16, 15,
   0x00, 0x38, 0x00, 0x7C, 0x00, 0x5E, 0x00, 0xFE, 0x03, 0xFF, 0x0F, 0xC0, 0x1F, 0xFF, 0x37, 0xFE, 0x6F, 0xFC, 0x6F, 0xF8, 0x37, 0xF0, 0x1F, 0xF0, 0x1A, 0x60, 0x32, 0x20, 0x60, 0x30 };
 static const uint8_t k_run2[] = { 16, 15,
@@ -40,35 +37,35 @@ static const uint8_t k_sun[] = { 9, 9,
 static const uint8_t k_restart[] = { 11, 8,
   0x3E, 0x40, 0x41, 0xC0, 0x80, 0xC0, 0x81, 0xC0, 0x80, 0x00, 0x80, 0x20, 0x40, 0x40, 0x3F, 0x80 };
 
-/* ------------------------------------------------------------ rules */
-#define STEP_MS3      50U               /* one 1/60 s step, in ms * 3 */
-#define GROUND_W      93                /* frog top on the ground, world px */
-#define MAX_JUMP_W    30                /* world y where a jump is cut to DROP */
-#define MIN_JUMP_W    (GROUND_W - 30)   /* a release before this height is ignored */
-#define GRAVITY_Q8    154               /* 0.6 */
+// rules
+#define STEP_MS3      50U               // one 1/60 s step in ms * 3
+#define GROUND_W      93                // top of the frog when it's on the ground, world px
+#define MAX_JUMP_W    30                // a jump gets cut to DROP at this height
+#define MIN_JUMP_W    (GROUND_W - 30)   // letting go below this height does nothing yet
+#define GRAVITY_Q8    154               // 0.6
 #define DROP_V_Q8     (-5 * 256)
 #define JUMP_V0_Q8    (-10 * 256)
 #define SPEED0_Q16    (6UL << 16)
 #define SPEED_MAX_Q16 (13UL << 16)
-#define ACCEL_Q16     66UL              /* 0.001 a step */
+#define ACCEL_Q16     66UL              // 0.001 per step
 
 #define SCR_W         128
-#define FEET_Y        61                /* lowest pixel row of anything on the ground */
+#define FEET_Y        61                // lowest row of anything standing on the ground
 #define GROUND_Y      62
-#define BAND_Y        16                /* the blue part starts here */
+#define BAND_Y        16                // the blue part starts here
 #define FROG_X        10
 
 enum { OBS_SHROOM = 0, OBS_CATTAIL, OBS_FLY, OBS_TYPES };
 
-/* the runner's obstacle table: width (world px), min gap, speed above
- * which groups appear, min speed */
+// obstacles: width in world px, min gap, speed where they start coming in groups, min
+// speed
 static const uint8_t k_obs_w[OBS_TYPES]       = { 17U, 25U, 46U };
 static const uint8_t k_obs_gap[OBS_TYPES]     = { 120U, 120U, 150U };
 static const uint8_t k_obs_multi[OBS_TYPES]   = { 4U, 7U, 255U };
-static const uint8_t k_obs_min10[OBS_TYPES]   = { 0U, 0U, 85U };   /* min speed * 10 */
-static const uint8_t k_fly_lift[3]            = { 0U, 8U, 17U };   /* 0, 25, 50 world px / 3 */
+static const uint8_t k_obs_min10[OBS_TYPES]   = { 0U, 0U, 85U };   // speed * 10
+static const uint8_t k_fly_lift[3]            = { 0U, 8U, 17U };   // 0, 25 and 50 world px, / 3
 
-static int32_t speed_scr_q8(uint32_t speed_q16) { return (int32_t)(speed_q16 >> 10); }   /* x / 4 */
+static int32_t speed_scr_q8(uint32_t speed_q16) { return (int32_t)(speed_q16 >> 10); }   // x / 4
 
 static const uint8_t *obs_sprite(const GameObstacle *o, uint32_t run_ms)
 {
@@ -80,7 +77,7 @@ static const uint8_t *obs_sprite(const GameObstacle *o, uint32_t run_ms)
 static int16_t obs_pitch(const GameObstacle *o) { return (int16_t)((o->type == OBS_FLY) ? 16 : 6); }
 static int16_t obs_width(const GameObstacle *o)  { return (int16_t)(obs_pitch(o) * o->size); }
 
-/* ------------------------------------------------------------ sprites */
+// sprites
 static bool spr_px(const uint8_t *s, int16_t x, int16_t y)
 {
   uint8_t w = s[0], h = s[1];
@@ -99,7 +96,7 @@ static void spr_draw(Canvas *c, const uint8_t *s, int16_t x, int16_t y, GfxColor
   }
 }
 
-/* any lit pixel of a (at ax, ay) on a lit pixel of b */
+// does any lit pixel of a (at ax, ay) hit one of b
 static bool spr_hit(const uint8_t *a, int16_t ax, int16_t ay, const uint8_t *b, int16_t bx, int16_t by)
 {
   int16_t x0 = (ax > bx) ? ax : bx, y0 = (ay > by) ? ay : by;
@@ -125,13 +122,13 @@ static const uint8_t *frog_sprite(const Game *g)
 
 int16_t game_frog_bottom(const Game *g)
 {
-  int32_t up = ((int32_t)GROUND_W * 256 - g->y_q8 + 384) / 768;   /* world px / 3, rounded */
+  int32_t up = ((int32_t)GROUND_W * 256 - g->y_q8 + 384) / 768;   // world px / 3, rounded
   return (int16_t)(FEET_Y - up);
 }
 
 bool game_frog_in_air(const Game *g) { return g->jumping; }
 
-/* ------------------------------------------------------------ the run */
+// running
 void game_init(Game *g, uint32_t best, uint32_t seed)
 {
   memset(g, 0, sizeof(*g));
@@ -198,7 +195,7 @@ static void spawn(Game *g)
   for (;;)
   {
     t = (uint8_t)rng_below(&g->rng, OBS_TYPES);
-    if ((g->hist[0] == t) && (g->hist[1] == t)) { continue; }   /* no three in a row */
+    if ((g->hist[0] == t) && (g->hist[1] == t)) { continue; }   // not three of the same in a row
     if (speed10 < k_obs_min10[t]) { continue; }
     break;
   }
@@ -212,14 +209,14 @@ static void spawn(Game *g)
   if (t == OBS_FLY)
   {
     o->bottom = (uint8_t)(FEET_Y - k_fly_lift[rng_below(&g->rng, 3U)]);
-    o->speed_adj = (int16_t)((rng_next(&g->rng) & 1U) ? 205 : -205);   /* +-0.8 */
+    o->speed_adj = (int16_t)((rng_next(&g->rng) & 1U) ? 205 : -205);   // +-0.8
   }
-  /* gap = random(min, 1.5 min), min = width * speed + 0.6 * minGap */
+  // random(min, 1.5 min), where min = width * speed + 0.6 * minGap
   width = (uint32_t)k_obs_w[t] * o->size;
   min_gap = ((width * g->speed_q16 + 32768U) >> 16) + ((uint32_t)k_obs_gap[t] * 6U + 5U) / 10U;
   max_gap = (min_gap * 3U + 1U) / 2U;
   gap = min_gap + rng_below(&g->rng, max_gap - min_gap + 1U);
-  o->gap_q8 = (int32_t)(gap * 64U);   /* / 4, in 1/256 px */
+  o->gap_q8 = (int32_t)(gap * 64U);   // / 4, in 1/256 px
   g->hist[1] = g->hist[0];
   g->hist[0] = t;
 }
@@ -257,7 +254,7 @@ static void step(Game *g)
 {
   int32_t dx = speed_scr_q8(g->speed_q16);
 
-  /* the frog */
+  // frog
   if (g->jumping)
   {
     g->y_q8 += g->speed_drop ? (g->vy_q8 * 3) : g->vy_q8;
@@ -274,7 +271,7 @@ static void step(Game *g)
     }
   }
 
-  /* obstacles, after the clear time */
+  // obstacles, once the clear time is over
   for (uint8_t i = 0U; i < g->n_obs; i++)
   {
     GameObstacle *o = &g->obs[i];
@@ -299,7 +296,7 @@ static void step(Game *g)
     }
   }
 
-  /* the scenery */
+  // scenery
   g->ground_q8 += dx;
   for (uint8_t i = 0U; i < GAME_MAX_CLOUDS; i++)
   {
@@ -316,7 +313,7 @@ static void step(Game *g)
 
   if ((g->run_ms > GAME_CLEAR_MS) && collides(g)) { crash(g); return; }
 
-  /* distance, speed, score */
+  // distance, speed, score
   g->dist_q8 += g->speed_q16 >> 8;
   if (g->speed_q16 < SPEED_MAX_Q16) { g->speed_q16 += ACCEL_Q16; }
   g->score = ((g->dist_q8 >> 8) + 20U) / 40U;
@@ -370,7 +367,7 @@ void game_update(Game *g, uint32_t now_ms)
 {
   uint32_t dt = now_ms - g->last_ms;
   if (g->state != GAME_PLAY) { g->last_ms = now_ms; return; }
-  if (dt > 100U) { dt = 100U; }   /* a stall (flash write) is not a teleport */
+  if (dt > 100U) { dt = 100U; }   // after a stall (flash write) don't jump ahead
   g->last_ms = now_ms;
   g->run_ms += dt;
   g->acc = (uint16_t)(g->acc + dt * 3U);
@@ -399,7 +396,7 @@ bool game_take_new_best(Game *g)
   return b;
 }
 
-/* ------------------------------------------------------------ drawing */
+// drawing
 static void put5(char *p, uint32_t v)
 {
   for (int8_t i = 4; i >= 0; i--) { p[i] = (char)('0' + (v % 10U)); v /= 10U; }
@@ -422,7 +419,7 @@ static void draw_scores(const Game *g, Canvas *c)
     if ((g->state == GAME_PLAY) && (g->flash_ms != 0U) && ((g->run_ms - g->flash_ms) < 1500U))
     {
       v = g->flash_score;
-      show = (((g->run_ms - g->flash_ms) / 250U) & 1U) == 0U;   /* 3 blinks */
+      show = (((g->run_ms - g->flash_ms) / 250U) & 1U) == 0U;   // blinks 3 times
     }
     put5(buf, v);
     x = (int16_t)(SCR_W - gfx_text_width(&FONT_SMALL, buf));
@@ -492,7 +489,7 @@ void game_draw(const Game *g, Canvas *c, uint32_t now_ms)
 
   if (g->state == GAME_READY)
   {
-    /* each move next to its button */
+    // each hint next to its button
     const char *l = CFG_BTN1_IS_LEFT ? "duck" : "jump", *r = CFG_BTN1_IS_LEFT ? "jump" : "duck";
     gfx_fill_circle(c, 1, 33, 1, GFX_WHITE);
     (void)gfx_text(c, 5, 30, &FONT_SMALL, l, GFX_WHITE);

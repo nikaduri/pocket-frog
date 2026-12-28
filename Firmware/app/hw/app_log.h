@@ -1,9 +1,7 @@
-/**
- * @file    app_log.h
- * @brief   APP_LOG(): printf to the UART log (CON5, PA10, 115200 8N1) when
- *          CFG_UART_LOG is 1, nothing at all when it is 0 (make app LOG=0).
- *          A line costs about 90 us per character while it sends, so log
- *          events and once a second, never every frame.
+/*
+ * APP_LOG() prints to the UART log (CON5, PA10, 115200 8N1) if CFG_UART_LOG is 1, and
+ * compiles to nothing if it's 0 (make app LOG=0). Each character takes about 90 us, so
+ * log events or once a second, not every frame.
  */
 #ifndef APP_LOG_H
 #define APP_LOG_H
@@ -17,4 +15,4 @@
 #define APP_LOG(...) ((void)0)
 #endif
 
-#endif /* APP_LOG_H */
+#endif // APP_LOG_H

@@ -1,7 +1,4 @@
-/**
- * @file    buzzer.c
- * @brief   See buzzer.h. TIM2 counts at 1 MHz (PSC = 15 at 16 MHz).
- */
+// TIM2 counts at 1 MHz (PSC = 15 at 16 MHz)
 #include "buzzer.h"
 #include "board.h"
 #include "gpio.h"
@@ -9,15 +6,15 @@
 
 #define TIM2_TICK_HZ 1000000UL
 
-static volatile uint32_t s_burst_left;   /* PWM periods left in a burst */
-static uint8_t s_duty_shift = 1U;        /* 50 % */
+static volatile uint32_t s_burst_left;   // PWM periods left in this burst
+static uint8_t s_duty_shift = 1U;        // 50 %
 
 void buzzer_set_duty_shift(uint8_t shift)
 {
   uint32_t ccr;
   s_duty_shift = (shift < 1U) ? 1U : ((shift > 7U) ? 7U : shift);
   ccr = (TIM2->ARR + 1UL) >> s_duty_shift;
-  TIM2->CCR4 = (ccr == 0U) ? 1U : ccr;     /* a tone already playing follows */
+  TIM2->CCR4 = (ccr == 0U) ? 1U : ccr;     // also changes a tone that's already playing
 }
 
 void buzzer_init(void)
@@ -25,7 +22,7 @@ void buzzer_init(void)
   RCC->IOPENR  |= RCC_IOPENR_GPIOAEN;
   RCC->APBENR1 |= RCC_APBENR1_TIM2EN;
 
-  /* Pin stays a low GPIO output while silent, so Q1 is surely off. */
+  // while silent the pin is a normal output at low, so Q1 is definitely off
   gpio_clr(BUZZER_PORT, BUZZER_PIN);
   gpio_mode(BUZZER_PORT, BUZZER_PIN, GPIO_OUT);
   gpio_af(BUZZER_PORT, BUZZER_PIN, AF_TIM2_PA3);
@@ -35,15 +32,15 @@ void buzzer_init(void)
   TIM2->PSC   = (SYSCLK_HZ / TIM2_TICK_HZ) - 1UL;
   TIM2->ARR   = (TIM2_TICK_HZ / BUZZER_RESONANT_HZ) - 1UL;
   TIM2->CCR4  = (TIM2_TICK_HZ / BUZZER_RESONANT_HZ) / 2UL;
-  TIM2->CCMR2 = (6UL << TIM_CCMR2_OC4M_Pos) | TIM_CCMR2_OC4PE;   /* PWM mode 1 */
-  TIM2->CCER  = TIM_CCER_CC4E;                                    /* active high */
+  TIM2->CCMR2 = (6UL << TIM_CCMR2_OC4M_Pos) | TIM_CCMR2_OC4PE;   // PWM mode 1
+  TIM2->CCER  = TIM_CCER_CC4E;                                    // active high
   TIM2->EGR   = TIM_EGR_UG;
 }
 
 void buzzer_on(uint32_t freq_hz)
 {
   if (freq_hz == 0U) { buzzer_off(); return; }
-  TIM2->DIER &= ~TIM_DIER_UIE;   /* a plain tone ends any burst */
+  TIM2->DIER &= ~TIM_DIER_UIE;   // a normal tone cancels a burst
   s_burst_left = 0U;
   uint32_t arr = TIM2_TICK_HZ / freq_hz;
   if (arr < 2U) { arr = 2U; }
@@ -56,7 +53,7 @@ void buzzer_on(uint32_t freq_hz)
 
 void buzzer_off(void)
 {
-  gpio_mode(BUZZER_PORT, BUZZER_PIN, GPIO_OUT);   /* ODR = 0 -> gate low */
+  gpio_mode(BUZZER_PORT, BUZZER_PIN, GPIO_OUT);   // ODR is 0, so the gate goes low
   TIM2->CR1  &= ~TIM_CR1_CEN;
   TIM2->DIER &= ~TIM_DIER_UIE;
   s_burst_left = 0U;
@@ -73,7 +70,7 @@ void buzzer_burst(uint32_t freq_hz, uint32_t ms)
   NVIC_EnableIRQ(TIM2_IRQn);
 }
 
-/* Counts the PWM periods of a burst and stops the buzzer after the last. */
+// counts the PWM periods of a burst and turns the buzzer off after the last
 void TIM2_IRQHandler(void)
 {
   TIM2->SR = ~TIM_SR_UIF;

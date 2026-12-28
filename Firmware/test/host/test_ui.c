@@ -1,16 +1,12 @@
-/**
- * @file    test_ui.c
- * @brief   Ui navigation for every screen and button, the timed screens,
- *          power actions, outputs to the app, and PBM frame dumps of every
- *          screen in build/test/ui_*.pbm.
- *
- * Written to hold for the stub and the real Frog, Show and MusicPlayer.
+/*
+ * The UI: every button on every screen, the screens with a timer, power actions, what it
+ * asks from the app, and PBM dumps of every screen in build/test/ui_*.pbm.
  */
 #include "test.h"
 #include "ui.h"
 #include "power_policy.h"
 
-/* ------------------------------------------------------------ rig */
+// rig
 
 static void tone(void *ctx, uint16_t f) { (void)ctx; (void)f; }
 static void silence(void *ctx)          { (void)ctx; }
@@ -25,7 +21,7 @@ typedef struct
   UiEnv       env;
   UiOutput    out;
   uint32_t    now;
-  /* accumulated over steps */
+  // collected over the steps
   bool        slept;
   bool        saved;
   Brightness  saved_brightness;
@@ -33,7 +29,7 @@ typedef struct
   Brightness  last_set_brightness;
   int         clock_adjust;
   bool        xmas_set;
-  int         contrast;       /* last contrast sent, -1 = none */
+  int         contrast;       // last contrast it sent, -1 = none
   int         min_contrast;
   int         sound_sets;
   Volume      volume;
@@ -90,12 +86,12 @@ static void frame(Rig *r)
     r->sound_sets++;
     r->volume = r->out.volume;
     r->click_sound = r->out.click_sound;
-    r->env.volume = r->out.volume;               /* the app stores it, next frame's env has it */
+    r->env.volume = r->out.volume;               // the app saves it and it's in env next frame
     r->env.click_sound = r->out.click_sound;
   }
 }
 
-/* Runs frames for `ms`, stopping early once the Ui asks to sleep. */
+// runs frames for `ms`, stops early if the Ui wants to sleep
 static void step(Rig *r, uint32_t ms)
 {
   uint32_t end = r->now + ms;
@@ -139,7 +135,7 @@ static int lit(int x0, int y0, int w, int h)
   return n;
 }
 
-/* Columns where something crosses the yellow/blue split (rows 15 and 16 both lit). */
+// columns where something crosses the yellow/blue split (rows 15 and 16 both lit)
 static int straddles(void)
 {
   int n = 0;
@@ -156,7 +152,7 @@ static Rig *home(void)
   return r;
 }
 
-/* ------------------------------------------------------------ home */
+// home
 
 TEST(ui_home_start_wakes_the_frog)
 {
@@ -192,7 +188,7 @@ TEST(ui_home_btn2_boops_and_btn1_opens_menu)
   step(r, 100U);
   CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
   press(r, BTN_BACK);
-  CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));    /* long press does nothing on home */
+  CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));    // a long press does nothing on home
   press(r, BTN_NEXT);
   CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
   CHECK_EQ_INT(UI_MENU_MUSIC, ui_menu_selected(&r->ui));
@@ -209,7 +205,7 @@ TEST(ui_home_wears_the_hat_on_event_days)
   CHECK(r->frog.outfit & FROG_HAT);
 }
 
-/* Dec 25 .. Jan 16, both included: a tree left of the frog (x 3..25). */
+// Dec 25 .. Jan 16, both included: a tree left of the frog (x 3..25)
 TEST(ui_home_christmas_tree_season)
 {
   static const struct { uint8_t m, d; bool tree; } k[] = {
@@ -227,7 +223,7 @@ TEST(ui_home_christmas_tree_season)
     (void)render(r, (i == 1U) ? "home_xmas" : NULL);
     CHECK_EQ_INT(k[i].tree, lit(3, 30, 23, 34) > 200);
   }
-  UiEnv e;   /* an untrusted clock never shows it */
+  UiEnv e;   // never without a trusted clock
   env_normal(&e);
   e.now.day = 25U;
   e.clock_trusted = false;
@@ -237,7 +233,7 @@ TEST(ui_home_christmas_tree_season)
   CHECK(lit(3, 30, 23, 34) < 200);
 }
 
-/* ------------------------------------------------------------ gift lock */
+// gift lock
 
 static Rig *locked_rig(UiStart start)
 {
@@ -255,7 +251,7 @@ TEST(ui_lock_shows_not_yet_and_ignores_buttons)
   Rig *r = locked_rig(UI_START_HOME);
   CHECK_EQ_INT(UI_SCR_LOCKED, ui_screen(&r->ui));
   (void)render(r, "locked");
-  CHECK(lit(0, 24, 128, 32) > 100);                 /* "See you at midnight" */
+  CHECK(lit(0, 24, 128, 32) > 100);                 // "See you at midnight"
   CHECK_EQ_INT(0, straddles());
   press(r, BTN_NEXT);
   press(r, BTN_OK);
@@ -265,16 +261,16 @@ TEST(ui_lock_shows_not_yet_and_ignores_buttons)
   step(r, 1000U);
   CHECK_EQ_INT(UI_SCR_LOCKED, ui_screen(&r->ui));
   CHECK(!r->slept);
-  press(r, BTN_HOME);                               /* BTN2 long: off */
+  press(r, BTN_HOME);                               // BTN2 long: off
   step(r, 2000U);
   CHECK(r->slept);
 
-  r = locked_rig(UI_START_CHARGING);                /* USB in: still locked */
+  r = locked_rig(UI_START_CHARGING);                // USB in, still locked
   CHECK_EQ_INT(UI_SCR_LOCKED, ui_screen(&r->ui));
   CHECK(ui_power_action(&r->ui, PP_CHARGE_SCREEN, r->now));
   step(r, 100U);
   CHECK_EQ_INT(UI_SCR_LOCKED, ui_screen(&r->ui));
-  CHECK(ui_power_action(&r->ui, PP_GOODNIGHT, r->now));   /* idle: fade, Shutdown */
+  CHECK(ui_power_action(&r->ui, PP_GOODNIGHT, r->now));   // idle: fade and Shutdown
   step(r, 2000U);
   CHECK(r->slept);
 }
@@ -284,10 +280,10 @@ TEST(ui_lock_starts_and_ends_while_awake)
   Rig *r = home();
   press(r, BTN_NEXT);
   CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
-  r->env.locked = true;                             /* 13:00 passes in the menu */
+  r->env.locked = true;                             // 13:00 comes while in the menu
   step(r, 100U);
   CHECK_EQ_INT(UI_SCR_LOCKED, ui_screen(&r->ui));
-  r->env.locked = false;                            /* midnight */
+  r->env.locked = false;                            // midnight
   r->env.today = EVENT_BIRTHDAY;
   r->env.live_event = EVENT_BIRTHDAY;
   r->env.live_number = 18U;
@@ -296,7 +292,7 @@ TEST(ui_lock_starts_and_ends_while_awake)
   CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
 }
 
-/* ------------------------------------------------------------ menu */
+// menu
 
 TEST(ui_menu_cycles_and_wraps)
 {
@@ -329,7 +325,7 @@ TEST(ui_menu_home_card_and_back_return_home)
   CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
   press(r, BTN_NEXT);
   CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
-  CHECK_EQ_INT(UI_MENU_MUSIC, ui_menu_selected(&r->ui));   /* opens on the first card again */
+  CHECK_EQ_INT(UI_MENU_MUSIC, ui_menu_selected(&r->ui));   // starts on the first card again
   press(r, BTN_BACK);
   CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
 }
@@ -351,7 +347,7 @@ TEST(ui_menu_party_card_only_on_event_days_and_replays_the_show)
   press(r, BTN_NEXT);
   press(r, BTN_NEXT);
   press(r, BTN_NEXT);
-  CHECK_EQ_INT(UI_MENU_PARTY, ui_menu_selected(&r->ui));  /* six cards, wraps to Party */
+  CHECK_EQ_INT(UI_MENU_PARTY, ui_menu_selected(&r->ui));  // six cards, then back to Party
   ui_button(&r->ui, BTN_OK, &r->env, r->now);
   CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
   CHECK_EQ_INT(EVENT_NEW_YEAR, r->show.kind);
@@ -371,7 +367,7 @@ TEST(ui_menu_has_no_party_card_on_normal_days)
   }
 }
 
-/* ------------------------------------------------------------ music */
+// music
 
 static Rig *music_list(void)
 {
@@ -391,11 +387,11 @@ TEST(ui_music_list_moves_wraps_and_back_row_returns)
   press(r, BTN_NEXT);
   CHECK_EQ_INT(0, ui_list_selected(&r->ui));
   for (uint8_t i = 1; i < rows; i++) { press(r, BTN_NEXT); }
-  press(r, BTN_OK);                                  /* the Back row */
+  press(r, BTN_OK);                                  // the Back row
   CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
   CHECK_EQ_INT(UI_MENU_MUSIC, ui_menu_selected(&r->ui));
   press(r, BTN_OK);
-  press(r, BTN_BACK);                                /* long press goes up too */
+  press(r, BTN_BACK);                                // a long press goes up too
   CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
 }
 
@@ -430,16 +426,16 @@ TEST(ui_song_end_bows_and_returns_to_the_list)
   CHECK_EQ_INT(0, r->frog.outfit & FROG_HEADPHONES);
 }
 
-/* ------------------------------------------------------------ brightness */
+// brightness
 
-/* ------------------------------------------------------------ sound */
+// sound
 
 static Rig *sound_screen(void)
 {
   Rig *r = home();
-  press(r, BTN_NEXT);                                  /* Music */
-  press(r, BTN_NEXT);                                  /* Brightness */
-  press(r, BTN_NEXT);                                  /* Sound */
+  press(r, BTN_NEXT);                                  // Music
+  press(r, BTN_NEXT);                                  // Brightness
+  press(r, BTN_NEXT);                                  // Sound
   press(r, BTN_OK);
   return r;
 }
@@ -453,7 +449,7 @@ TEST(ui_sound_card_opens_the_sound_screen)
   CHECK_EQ_INT(UI_MENU_SOUND, ui_menu_selected(&r->ui));
   press(r, BTN_OK);
   CHECK_EQ_INT(UI_SCR_SOUND, ui_screen(&r->ui));
-  CHECK_EQ_INT(0, ui_list_selected(&r->ui));         /* Volume row first */
+  CHECK_EQ_INT(0, ui_list_selected(&r->ui));         // starts on Volume
 }
 
 TEST(ui_sound_volume_cycles_saves_and_plays_a_sample)
@@ -463,8 +459,8 @@ TEST(ui_sound_volume_cycles_saves_and_plays_a_sample)
   press(r, BTN_OK);
   CHECK_EQ_INT(1, r->sound_sets);
   CHECK_EQ_INT(VOL_HIGH, r->volume);
-  CHECK(r->click_sound);                               /* the other setting is kept */
-  CHECK(mp_is_playing(&r->mp));                        /* a giggle to hear the new level */
+  CHECK(r->click_sound);                               // the other setting stays
+  CHECK(mp_is_playing(&r->mp));                        // giggles so you hear the new level
   press(r, BTN_OK);
   CHECK_EQ_INT(VOL_LOW, r->volume);
   press(r, BTN_OK);
@@ -482,21 +478,21 @@ TEST(ui_sound_clicks_toggle_and_back)
   CHECK_EQ_INT(1, r->sound_sets);
   CHECK(!r->click_sound);
   CHECK_EQ_INT(VOL_MEDIUM, r->volume);
-  CHECK(!mp_is_playing(&r->mp));                       /* muting is silent */
+  CHECK(!mp_is_playing(&r->mp));                       // muting is silent
   press(r, BTN_OK);
   CHECK(r->click_sound);
-  press(r, BTN_NEXT);                                  /* Back row */
+  press(r, BTN_NEXT);                                  // Back row
   CHECK_EQ_INT(2, ui_list_selected(&r->ui));
   press(r, BTN_OK);
   CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
   CHECK_EQ_INT(UI_MENU_SOUND, ui_menu_selected(&r->ui));
   r = sound_screen();
-  press(r, BTN_BACK);                                  /* long BTN1 also leaves */
+  press(r, BTN_BACK);                                  // BTN1 long leaves too
   CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
   CHECK_EQ_INT(0, r->sound_sets);
   press(r, BTN_OK);
   press(r, BTN_NEXT); press(r, BTN_NEXT); press(r, BTN_NEXT);
-  CHECK_EQ_INT(0, ui_list_selected(&r->ui));           /* wraps */
+  CHECK_EQ_INT(0, ui_list_selected(&r->ui));           // wraps
 }
 
 static Rig *brightness(UiEnv *e)
@@ -522,7 +518,7 @@ TEST(ui_brightness_previews_live_and_saves_on_ok)
   CHECK_EQ_INT(BRIGHT_HIGH, r->last_set_brightness);
   CHECK_EQ_INT(gfx_contrast_for(BRIGHT_HIGH), r->contrast);
   press(r, BTN_NEXT);
-  CHECK_EQ_INT(BRIGHT_LOW, ui_brightness_selected(&r->ui));   /* wraps */
+  CHECK_EQ_INT(BRIGHT_LOW, ui_brightness_selected(&r->ui));   // wraps
   CHECK(!r->saved);
   press(r, BTN_OK);
   CHECK(r->saved);
@@ -563,7 +559,7 @@ TEST(ui_brightness_locked_below_20_percent)
   CHECK_EQ_INT(0, r->set_brightness_count);
 }
 
-/* ------------------------------------------------------------ battery screens */
+// battery screens
 
 TEST(ui_low_notice_shows_then_goes_home)
 {
@@ -578,7 +574,7 @@ TEST(ui_low_notice_shows_then_goes_home)
   CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
   r = rig_start(UI_START_LOW_NOTICE, &e);
   step(r, 200U);
-  press(r, BTN_OK);                                   /* a press skips it */
+  press(r, BTN_OK);                                   // a press skips it
   CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
 }
 
@@ -590,7 +586,7 @@ TEST(ui_empty_icon_for_one_second_then_sleep)
   e.battery_state = BATT_EMPTY;
   Rig *r = rig_start(UI_START_EMPTY_ICON, &e);
   CHECK_EQ_INT(UI_SCR_EMPTY_ICON, ui_screen(&r->ui));
-  press(r, BTN_NEXT);                                 /* buttons do nothing */
+  press(r, BTN_NEXT);                                 // the buttons do nothing
   step(r, 850U);
   CHECK(!r->slept);
   step(r, 400U);
@@ -610,7 +606,7 @@ TEST(ui_please_charge_then_sleep)
   CHECK(!r->slept);
   step(r, 1500U);
   CHECK(r->slept);
-  CHECK_EQ_INT(0, r->min_contrast);                   /* faded out first */
+  CHECK_EQ_INT(0, r->min_contrast);                   // faded out first
 }
 
 TEST(ui_empty_shutdown_action_from_any_screen)
@@ -656,7 +652,7 @@ TEST(ui_charge_screen_action_and_unplug)
   r->env.battery_percent = 100U;
   step(r, 300U);
   CHECK_EQ_INT(UI_SCR_CHARGING, ui_screen(&r->ui));
-  r->env.battery_state = BATT_NORMAL;                 /* unplugged */
+  r->env.battery_state = BATT_NORMAL;                 // unplugged
   step(r, 300U);
   CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
 }
@@ -667,18 +663,18 @@ TEST(ui_says_when_it_cannot_take_a_power_action)
   r->env.battery_state = BATT_CHARGING;
   CHECK(ui_power_action(&r->ui, PP_CHARGE_SCREEN, r->now));
   step(r, 300U);
-  /* the unplug frame: still on the charging screen, so the goodnight must be
-   * offered again (pp_refused), not lost */
+  // The frame of the unplug: we're still on the charging screen, so the goodnight has to
+  // come again (pp_refused) and not get lost.
   r->env.battery_state = BATT_NORMAL;
   CHECK(!ui_power_action(&r->ui, PP_GOODNIGHT, r->now));
   step(r, 300U);
   CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
   CHECK(ui_power_action(&r->ui, PP_GOODNIGHT, r->now));
   CHECK_EQ_INT(UI_SCR_GOODNIGHT, ui_screen(&r->ui));
-  CHECK(ui_power_action(&r->ui, PP_GOODNIGHT, r->now));   /* already there */
+  CHECK(ui_power_action(&r->ui, PP_GOODNIGHT, r->now));   // it's already there
 }
 
-/* ------------------------------------------------------------ clock */
+// clock
 
 TEST(ui_clock_error_screen_still_reaches_menu_and_frog)
 {
@@ -709,7 +705,7 @@ TEST(ui_hidden_clock_fix_adjusts_minutes_and_leaves)
   CHECK_EQ_INT(2, r->clock_adjust);
   press(r, BTN_OK);
   CHECK_EQ_INT(1, r->clock_adjust);
-  press(r, BTN_BACK);                                  /* BTN1 held is still +1 */
+  press(r, BTN_BACK);                                  // holding BTN1 is still +1
   CHECK_EQ_INT(2, r->clock_adjust);
   press(r, BTN_SECRET);
   CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
@@ -733,7 +729,7 @@ TEST(ui_clock_fix_from_the_menu_and_back_to_clock_error)
   CHECK_EQ_INT(UI_SCR_CLOCK_FIX, ui_screen(&r->ui));
 }
 
-/* ------------------------------------------------------------ goodnight */
+// goodnight
 
 TEST(ui_goodnight_yawns_fades_and_sleeps)
 {
@@ -775,7 +771,7 @@ TEST(ui_goodnight_from_the_clock_error_screen)
   CHECK(r->slept);
 }
 
-/* ------------------------------------------------------------ shows */
+// shows
 
 TEST(ui_show_start_plays_the_days_show_then_home)
 {
@@ -791,15 +787,15 @@ TEST(ui_show_start_plays_the_days_show_then_home)
   if (show_running(&r->show))
   {
     CHECK(r->out.busy);
-    press(r, BTN_NEXT);                                /* a tap can't end it */
+    press(r, BTN_NEXT);                                // a tap doesn't end it
     press(r, BTN_OK);
     CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
-    press(r, BTN_BACK);                                /* long BTN1 skips */
+    press(r, BTN_BACK);                                // long BTN1 skips
   }
   step(r, 500U);
   CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
   CHECK(r->frog.outfit & FROG_HAT);
-  CHECK(!r->xmas_set);                                 /* birthday: no Christmas song */
+  CHECK(!r->xmas_set);                                 // birthday, so no Christmas song
 }
 
 TEST(ui_show_start_without_an_event_falls_back_home)
@@ -811,14 +807,14 @@ TEST(ui_show_start_without_an_event_falls_back_home)
   CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
 }
 
-/* ------------------------------------------------------------ frames */
+// frames
 
 TEST(ui_frames_status_bar_battery_top_right)
 {
   Rig *r = home();
   render(r, "home");
-  CHECK(lit(100, 0, 28, CFG_STATUSBAR_H) > 15);        /* battery box and % */
-  CHECK_EQ_INT(0, lit(0, 0, 90, CFG_STATUSBAR_H));     /* nothing else up there */
+  CHECK(lit(100, 0, 28, CFG_STATUSBAR_H) > 15);        // battery and %
+  CHECK_EQ_INT(0, lit(0, 0, 90, CFG_STATUSBAR_H));     // nothing else up there
   r->env.battery_state = BATT_CHARGING;
   render(r, "home_charging");
   r->env.battery_state = BATT_LOW;
@@ -826,7 +822,7 @@ TEST(ui_frames_status_bar_battery_top_right)
   int a = render(r, "home_low");
   r->now += 500U;
   int b = render(r, NULL);
-  CHECK(a != b);                                       /* the outline blinks */
+  CHECK(a != b);                                       // the outline blinks
 }
 
 TEST(ui_frames_hints_follow_btn1_side)
@@ -835,7 +831,7 @@ TEST(ui_frames_hints_follow_btn1_side)
   press(r, BTN_NEXT);
   step(r, 400U);
   render(r, "menu_music");
-  /* hint row: both corners carry a label */
+  // hint row: a label in both corners
   CHECK(lit(0, 57, 40, 7) > 5);
   CHECK(lit(88, 57, 40, 7) > 5);
   press(r, BTN_NEXT);
@@ -856,7 +852,7 @@ TEST(ui_frames_every_screen)
   UiEnv e;
   Rig *r;
 
-  /* menu with the party card */
+  // menu with the party card
   env_normal(&e);
   e.today = EVENT_BIRTHDAY;
   e.show_number = 18U;
@@ -868,7 +864,7 @@ TEST(ui_frames_every_screen)
   r->env.today = EVENT_NEW_YEAR;
   render(r, "menu_party_newyear");
 
-  /* music list and now playing */
+  // music list and now playing
   r = music_list();
   step(r, 400U);
   CHECK(render(r, "music_list") > 100);
@@ -881,7 +877,7 @@ TEST(ui_frames_every_screen)
   step(r, 400U);
   if (ui_screen(&r->ui) == UI_SCR_PLAYING) { CHECK(render(r, "now_playing") > 50); }
 
-  /* brightness */
+  // brightness
   env_normal(&e);
   r = brightness(&e);
   step(r, 400U);
@@ -894,7 +890,7 @@ TEST(ui_frames_every_screen)
   step(r, 400U);
   CHECK(render(r, "brightness_locked") > 100);
 
-  /* sound */
+  // sound
   r = sound_screen();
   step(r, 400U);
   CHECK(render(r, "sound") > 100);
@@ -902,7 +898,7 @@ TEST(ui_frames_every_screen)
   step(r, 400U);
   render(r, "sound_clicks");
 
-  /* battery screens */
+  // battery screens
   env_normal(&e);
   e.battery_percent = 12U;
   e.battery_state = BATT_LOW;
@@ -926,11 +922,11 @@ TEST(ui_frames_every_screen)
   r->env.battery_percent = 100U;
   step(r, 100U);
   CHECK(render(r, "charging_full") > 100);
-  r->now += 5U * 60000U;                                /* burn-in shift */
+  r->now += 5U * 60000U;                                // moved against burn-in
   int a = render(r, NULL);
   (void)a;
 
-  /* clock screens */
+  // clock screens
   env_normal(&e);
   e.clock_trusted = false;
   r = rig_start(UI_START_CLOCK_ERROR, &e);
@@ -944,7 +940,7 @@ TEST(ui_frames_every_screen)
   step(r, 400U);
   CHECK(render(r, "clock_fix") > 100);
 
-  /* goodnight */
+  // goodnight
   r = home();
   ui_power_action(&r->ui, PP_GOODNIGHT, r->now);
   step(r, 1000U);
@@ -977,7 +973,7 @@ TEST(ui_frames_respect_the_colour_split)
   press(r, BTN_OK);
   step(r, 400U);
   render(r, NULL);
-  CHECK_EQ_INT(0, straddles());   /* now playing */
+  CHECK_EQ_INT(0, straddles());   // now playing
   env_normal(&e);
   r = brightness(&e);
   step(r, 400U);
@@ -997,11 +993,11 @@ TEST(ui_frames_respect_the_colour_split)
     e.battery_state = (starts[i] == UI_START_CHARGING) ? BATT_CHARGING : BATT_LOW;
     e.clock_trusted = (starts[i] != UI_START_CLOCK_ERROR);
     r = rig_start(starts[i], &e);
-    for (int k = 0; k < 8; k++)   /* across the burn-in shifts too */
+    for (int k = 0; k < 8; k++)   // also while it moves against burn-in
     {
       step(r, 400U);
       r->now += (starts[i] == UI_START_CHARGING) ? CFG_UI_BURNIN_MS : 0U;
-      if (r->slept || ui_screen(&r->ui) == UI_SCR_HOME) { break; }   /* home is the frog's layout */
+      if (r->slept || ui_screen(&r->ui) == UI_SCR_HOME) { break; }   // home has the frog's own layout
       render(r, NULL);
       CHECK_EQ_INT(0, straddles());
     }
@@ -1011,13 +1007,13 @@ TEST(ui_frames_respect_the_colour_split)
   press(r, BTN_NEXT);
   step(r, 400U);
   render(r, NULL);
-  CHECK_EQ_INT(0, straddles());   /* clock fix */
+  CHECK_EQ_INT(0, straddles());   // clock fix
 }
 
-/* ------------------------------------------------------------ midnight while awake */
-/* Sets the live event as the app does after clock_event_began, and tells
- * the Ui. A birthday starts at 00:00 (today is already the day); New Year
- * starts 6 s before midnight (today is still Dec 31). */
+// midnight while awake
+// Sets the live event like the app does after clock_event_began and tells the Ui. A
+// birthday starts at 00:00, so today is already the day. New Year starts 6 s before
+// midnight, so today is still Dec 31.
 static void midnight(Rig *r, EventKind k, uint16_t number)
 {
   r->env.today = (k == EVENT_BIRTHDAY) ? k : EVENT_NONE;
@@ -1042,18 +1038,18 @@ TEST(ui_event_began_starts_the_show_from_home)
 TEST(ui_event_began_interrupts_a_song_menu_and_goodnight)
 {
   Rig *r = home();
-  press(r, BTN_NEXT);                                   /* menu: Music */
-  press(r, BTN_OK);                                     /* music list */
-  press(r, BTN_OK);                                     /* Lonely Day */
+  press(r, BTN_NEXT);                                   // menu: Music
+  press(r, BTN_OK);                                     // music list
+  press(r, BTN_OK);                                     // Lonely Day
   REQUIRE(ui_screen(&r->ui) == UI_SCR_PLAYING);
   midnight(r, EVENT_NEW_YEAR, 2027U);
   CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
   CHECK_EQ_INT(EVENT_NEW_YEAR, r->show.kind);
   CHECK_EQ_INT(2027, r->show.number);
   CHECK(r->xmas_set);
-  CHECK(r->frog.action != FROG_ACT_LOOKUP);             /* live: waiting for the 3-2-1 */
+  CHECK(r->frog.action != FROG_ACT_LOOKUP);             // live, waits for the 3-2-1
   step(r, 6200U);
-  CHECK_EQ_INT(FROG_ACT_LOOKUP, r->frog.action);        /* fireworks at midnight */
+  CHECK_EQ_INT(FROG_ACT_LOOKUP, r->frog.action);        // fireworks at midnight
 
   r = home();
   press(r, BTN_NEXT);
@@ -1068,7 +1064,7 @@ TEST(ui_event_began_interrupts_a_song_menu_and_goodnight)
   midnight(r, EVENT_BIRTHDAY, 19U);
   CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
   step(r, 3000U);
-  CHECK(!r->slept);                                     /* the fade to sleep was cancelled */
+  CHECK(!r->slept);                                     // didn't go to sleep after all
 }
 
 TEST(ui_event_began_never_on_an_empty_battery)
@@ -1094,16 +1090,16 @@ TEST(ui_event_began_without_an_event_changes_nothing)
   CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
 }
 
-/* ------------------------------------------------------------ clock fix idle */
+// clock fix when idle
 TEST(ui_clock_fix_gives_up_after_a_long_idle)
 {
-  /* Both buttons pressed in a bag must not keep the device awake for ever:
-   * the hidden screen leaves by itself after CFG_UI_FIX_IDLE_MS without a press. */
+  // Both buttons squashed in a bag shouldn't keep it awake forever. The hidden screen
+  // closes after CFG_UI_FIX_IDLE_MS without a press.
   Rig *r = home();
   press(r, BTN_SECRET);
   REQUIRE(ui_screen(&r->ui) == UI_SCR_CLOCK_FIX);
   step(r, CFG_UI_FIX_IDLE_MS / 2U);
-  press(r, BTN_NEXT);                                   /* a press restarts the wait */
+  press(r, BTN_NEXT);                                   // a press starts the wait again
   step(r, CFG_UI_FIX_IDLE_MS - 1000U);
   CHECK_EQ_INT(UI_SCR_CLOCK_FIX, ui_screen(&r->ui));
   CHECK(r->out.busy);
@@ -1126,7 +1122,7 @@ TEST(ui_clock_fix_idle_returns_to_clock_error_when_untrusted)
   CHECK_EQ_INT(UI_SCR_CLOCK_ERROR, ui_screen(&r->ui));
 }
 
-/* ------------------------------------------------------------ BTN2 long = HOME */
+// BTN2 long = HOME
 
 TEST(ui_home_long_btn2_leaves_every_menu_screen)
 {
@@ -1149,11 +1145,11 @@ TEST(ui_home_long_btn2_leaves_every_menu_screen)
 
   env_normal(&e);
   r = brightness(&e);
-  press(r, BTN_NEXT);                                  /* preview High, not saved */
+  press(r, BTN_NEXT);                                  // previewing High, not saved
   press(r, BTN_HOME);
   CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
   CHECK(!r->saved);
-  CHECK_EQ_INT(BRIGHT_MEDIUM, r->last_set_brightness);  /* preview undone */
+  CHECK_EQ_INT(BRIGHT_MEDIUM, r->last_set_brightness);  // and it's undone
 }
 
 TEST(ui_home_long_btn2_stops_a_song)
@@ -1173,7 +1169,7 @@ TEST(ui_long_btn2_on_home_says_goodnight_and_sleeps)
   press(r, BTN_HOME);
   CHECK_EQ_INT(UI_SCR_GOODNIGHT, ui_screen(&r->ui));
   CHECK_EQ_INT(FROG_ACT_GOODNIGHT, r->frog.action);
-  press(r, BTN_HOME);                                  /* a second one does not cancel */
+  press(r, BTN_HOME);                                  // pressing again doesn't cancel it
   CHECK_EQ_INT(UI_SCR_GOODNIGHT, ui_screen(&r->ui));
   step(r, 6000U);
   CHECK(r->slept);
@@ -1189,7 +1185,7 @@ TEST(ui_long_btn2_is_not_a_minute_on_the_clock_fix_screen)
   CHECK_EQ_INT(0, r->clock_adjust);
 }
 
-/* ------------------------------------------------------------ New Year replay */
+// New Year replay
 TEST(ui_new_year_replay_skips_the_countdown)
 {
   UiEnv e;
@@ -1198,10 +1194,10 @@ TEST(ui_new_year_replay_skips_the_countdown)
   e.today = EVENT_NEW_YEAR;
   e.show_number = 2030U;
   e.now = (DateTime){ 2030, 1, 1, 9, 30, 0 };
-  r = rig_start(UI_START_SHOW, &e);                     /* BTN1 wake on Jan 1 */
+  r = rig_start(UI_START_SHOW, &e);                     // BTN1 on Jan 1
   step(r, 200U);
   CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
-  CHECK_EQ_INT(FROG_ACT_LOOKUP, r->frog.action);        /* straight into the fireworks */
+  CHECK_EQ_INT(FROG_ACT_LOOKUP, r->frog.action);        // straight to the fireworks
 }
 
 TEST(ui_new_year_live_start_and_sync)
@@ -1213,17 +1209,17 @@ TEST(ui_new_year_live_start_and_sync)
   e.live_event = EVENT_NEW_YEAR;
   e.live_number = 2030U;
   e.live_countdown_ms = 4500U;
-  r = rig_start(UI_START_SHOW, &e);                     /* RTC wake at 23:59:55 */
+  r = rig_start(UI_START_SHOW, &e);                     // RTC wake at 23:59:55
   CHECK_EQ_INT(2030, r->show.number);
   step(r, 300U);
-  ui_show_sync_midnight(&r->ui, 4000U, r->now);         /* the real tick: :56 */
+  ui_show_sync_midnight(&r->ui, 4000U, r->now);         // the real tick, :56
   step(r, 3900U);
   CHECK(r->frog.action != FROG_ACT_LOOKUP);
   step(r, 200U);
   CHECK_EQ_INT(FROG_ACT_LOOKUP, r->frog.action);
 }
 
-/* ------------------------------------------------------------ About */
+// About
 TEST(ui_about_pages_cycle_and_go_back)
 {
   Rig *r = home();
@@ -1279,7 +1275,7 @@ TEST(ui_golden_birthday_frog_wears_the_crown_at_home)
   CHECK_EQ_INT(FROG_HAT, r->frog.outfit);
 }
 
-/* ------------------------------------------------------------ Frog Run */
+// Frog Run
 TEST(ui_game_card_play_and_save_the_best)
 {
   UiEnv e;
@@ -1293,7 +1289,7 @@ TEST(ui_game_card_play_and_save_the_best)
   r->ui.game = &game;
   step(r, 2000U);
 
-  /* Music, then the game card */
+  // Music, then the game
   press(r, BTN_NEXT);
   CHECK_EQ_INT(UI_MENU_MUSIC, ui_menu_selected(&r->ui));
   press(r, BTN_NEXT);
@@ -1305,21 +1301,21 @@ TEST(ui_game_card_play_and_save_the_best)
   CHECK_EQ_INT(GAME_READY, game_state(&game));
   CHECK(!ui_button_clicks(&r->ui));
   step(r, 500U);
-  CHECK(!r->out.busy);                       /* waiting: the idle timer runs */
+  CHECK(!r->out.busy);                       // waiting, so the idle timer runs
 
-  /* BTN2 down jumps and starts the run; its release (OK) does nothing */
+  // BTN2 down jumps and starts the run, letting go (OK) does nothing
   r->env.btn2_down = true;
   step(r, 100U);
   CHECK_EQ_INT(GAME_PLAY, game_state(&game));
   CHECK(r->out.busy);
   r->env.btn2_down = false;
   press(r, BTN_OK);
-  press(r, BTN_HOME);                        /* a long jump press: still playing */
-  press(r, BTN_SECRET);                      /* jump + duck: not the clock fix */
+  press(r, BTN_HOME);                        // a long press to jump, still playing
+  press(r, BTN_SECRET);                      // jump and duck together, not the clock fix
   CHECK_EQ_INT(UI_SCR_GAME, ui_screen(&r->ui));
   CHECK(!ui_power_action(&r->ui, (uint8_t)PP_GOODNIGHT, r->now));
 
-  /* runs into something: a new best for the app to save */
+  // runs into something: a new best to save
   for (int i = 0; (i < 3000) && (game_state(&game) == GAME_PLAY); i++)
   {
     r->now += CFG_FRAME_MS;
@@ -1332,7 +1328,7 @@ TEST(ui_game_card_play_and_save_the_best)
   CHECK_EQ_INT(best, game_best(&game));
   CHECK(!r->out.busy);
 
-  /* BTN1 goes back to the menu on the game card */
+  // BTN1 goes back to the menu, on the game card
   press(r, BTN_NEXT);
   CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
   CHECK_EQ_INT(UI_MENU_GAME, ui_menu_selected(&r->ui));

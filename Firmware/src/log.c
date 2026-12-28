@@ -1,7 +1,4 @@
-/**
- * @file    log.c
- * @brief   TX-only USART1 on PA10 with pin swap. See log.h.
- */
+// USART1, TX only, on PA10 with the pins swapped
 #include "log.h"
 #include "board.h"
 #include "gpio.h"
@@ -21,7 +18,7 @@ void log_init(void)
   gpio_pull(UART_LOG_PORT, UART_LOG_PIN, GPIO_PU);
   gpio_af(UART_LOG_PORT, UART_LOG_PIN, AF_USART1_PA10);
 
-  /* Kernel clock = PCLK = 16 MHz (RCC_CCIPR.USART1SEL reset value). */
+  // kernel clock is PCLK, 16 MHz (reset value of RCC_CCIPR.USART1SEL)
   USART1->CR1 = 0U;
   USART1->CR2 = USART_CR2_SWAP;
   USART1->CR3 = 0U;

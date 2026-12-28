@@ -1,17 +1,14 @@
-/**
- * @file    gfx.c
- * @brief   Canvas: see gfx.h. Pure C, no hardware.
- *
- * Everything clips to the 128 x 64 buffer. Rounded shapes are drawn as one
- * horizontal span per row; the outline of a shape is the part of each span
- * not covered by its neighbours, so outlines always sit exactly on the
- * edge of the matching fill and never draw a pixel twice (INVERT is safe).
+/*
+ * Everything clips to the 128 x 64 buffer. Rounded shapes are drawn as one horizontal
+ * span per row, and the outline is whatever part of a span its neighbours don't cover.
+ * So outlines always match the fill exactly and no pixel is drawn twice, which matters
+ * for INVERT.
  */
 #include "gfx.h"
 #include "gfx_font.h"
 #include <string.h>
 
-/* ------------------------------------------------------------ basics */
+// basics
 
 void gfx_init(Canvas *c, uint8_t *buf) { c->buf = buf; }
 
@@ -36,7 +33,7 @@ bool gfx_get(const Canvas *c, int16_t x, int16_t y)
   return ((c->buf[x + (y >> 3) * GFX_W] >> (y & 7)) & 1U) != 0U;
 }
 
-/* Clip [*a, *a + *len) to [0, max). False when nothing is left. */
+// clips [*a, *a + *len) to [0, max), false if nothing is left
 static bool clip(int32_t *a, int32_t *len, int32_t max)
 {
   if (*a < 0) { *len += *a; *a = 0; }
@@ -48,7 +45,7 @@ void gfx_fill_rect(Canvas *c, int16_t x, int16_t y, int16_t w, int16_t h, GfxCol
 {
   int32_t x0 = x, y0 = y, ww = w, hh = h;
   if (!clip(&x0, &ww, GFX_W) || !clip(&y0, &hh, GFX_H)) { return; }
-  int32_t y1 = y0 + hh;               /* exclusive */
+  int32_t y1 = y0 + hh;               // exclusive
   for (int32_t page = y0 >> 3; page <= ((y1 - 1) >> 3); page++)
   {
     int32_t top = page * 8, lo = (y0 > top) ? y0 - top : 0, hi = (y1 < top + 8) ? y1 - top : 8;
@@ -64,7 +61,7 @@ void gfx_vline(Canvas *c, int16_t x, int16_t y, int16_t h, GfxColor col) { gfx_f
 void gfx_line(Canvas *c, int16_t x0, int16_t y0, int16_t x1, int16_t y1, GfxColor col)
 {
   int32_t dx = (x1 > x0) ? (x1 - x0) : (x0 - x1);
-  int32_t dy = (y1 > y0) ? (y0 - y1) : (y1 - y0);   /* negative */
+  int32_t dy = (y1 > y0) ? (y0 - y1) : (y1 - y0);   // negative
   int32_t sx = (x0 < x1) ? 1 : -1, sy = (y0 < y1) ? 1 : -1;
   int32_t err = dx + dy, x = x0, y = y0;
   for (;;)
@@ -89,7 +86,7 @@ void gfx_rect(Canvas *c, int16_t x, int16_t y, int16_t w, int16_t h, GfxColor co
   }
 }
 
-/* ------------------------------------------------------------ span shapes */
+// shapes made of spans
 
 static uint32_t isqrt(uint32_t v)
 {
@@ -105,11 +102,11 @@ static uint32_t isqrt(uint32_t v)
 
 typedef struct
 {
-  int32_t x, y, w, h, r;   /* round rect; a circle is a round rect with r = w / 2 */
+  int32_t x, y, w, h, r;   // round rect, a circle is one with r = w / 2
   bool    circle;
 } Shape;
 
-/* Span [*l, *r] of row i (0..h-1). */
+// span [*l, *r] of row i (0..h-1)
 static void shape_span(const Shape *s, int32_t i, int32_t *l, int32_t *r)
 {
   int32_t inset = 0;
@@ -124,7 +121,7 @@ static void shape_span(const Shape *s, int32_t i, int32_t *l, int32_t *r)
     int32_t e = (i < s->h - 1 - i) ? i : (s->h - 1 - i);
     if (e < s->r)
     {
-      int32_t dy8 = 8 * (2 * s->r - 2 * e - 1);          /* 16 * (r - e - 0.5) */
+      int32_t dy8 = 8 * (2 * s->r - 2 * e - 1);          // 16 * (r - e - 0.5)
       int32_t hc16 = (int32_t)isqrt((uint32_t)(256 * s->r * s->r - dy8 * dy8));
       inset = (16 * s->r - hc16 + 8) >> 4;
     }
@@ -150,8 +147,8 @@ static void shape_draw(Canvas *c, const Shape *s, bool fill, GfxColor col)
     int32_t pl, pr, nl, nr;
     shape_span(s, i - 1, &pl, &pr);
     shape_span(s, i + 1, &nl, &nr);
-    int32_t le = ((pl < nl) ? pl : nl) - 1;           /* left edge: l .. le */
-    int32_t rs = ((pr > nr) ? pr : nr) + 1;           /* right edge: rs .. r */
+    int32_t le = ((pl < nl) ? pl : nl) - 1;           // left edge: l .. le
+    int32_t rs = ((pr > nr) ? pr : nr) + 1;           // right edge: rs .. r
     if (le < l) { le = l; }
     if (rs > r) { rs = r; }
     if (le >= rs - 1) { span(c, l, r, y, col); }
@@ -202,13 +199,13 @@ void gfx_fill_circle(Canvas *c, int16_t cx, int16_t cy, uint8_t r, GfxColor col)
   shape_draw(c, &s, true, col);
 }
 
-/* ------------------------------------------------------------ bitmaps */
+// bitmaps
 
 typedef struct
 {
   const uint8_t *p;
   bool           rle;
-  uint8_t        left;    /* bytes left in the current packet */
+  uint8_t        left;    // bytes left in this packet
   bool           run;
   uint8_t        value;
 } Stream;
@@ -271,7 +268,7 @@ void gfx_bitmap(Canvas *c, int16_t x, int16_t y, const Bitmap *b, GfxColor col, 
   }
 }
 
-/* ------------------------------------------------------------ text */
+// text
 
 static uint8_t glyph_index(const Font *f, char ch, uint8_t *w)
 {
@@ -286,7 +283,7 @@ static uint8_t glyph_index(const Font *f, char ch, uint8_t *w)
     *w = f->widths['?' - f->first];
     return (uint8_t)('?' - f->first);
   }
-  *w = f->widths[0];   /* fonts start at the space */
+  *w = f->widths[0];   // fonts start at the space
   return 0U;
 }
 
@@ -337,7 +334,7 @@ int16_t gfx_text_center(Canvas *c, int16_t cx, int16_t y, const Font *f, const c
 
 uint8_t gfx_font_height(const Font *f) { return f->height; }
 
-/* ------------------------------------------------------------ effects */
+// effects
 
 void gfx_fade(Canvas *c, int16_t y0, int16_t h, uint8_t level)
 {

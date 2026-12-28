@@ -1,8 +1,6 @@
-/**
- * @file    test_game.c
- * @brief   Frog Run: the runner's rules (jump arc, speed, gaps, score,
- *          flash, flip, restart), an autopilot frog that must be able to
- *          clear everything, and PBM dumps (build/test/game_*.pbm).
+/*
+ * Frog Run: the rules (jump arc, speed, gaps, score, flash, flip, restart), an autopilot
+ * that has to clear everything, and PBM dumps (build/test/game_*.pbm).
  */
 #include "test.h"
 #include "game.h"
@@ -12,7 +10,7 @@
 
 static uint8_t s_fb[GFX_BUF_SIZE];
 
-/* one 30 fps frame with these button levels */
+// one frame at 30 fps with these buttons
 static uint32_t frame(Game *g, uint32_t now, bool jump, bool duck)
 {
   now += ((now / 33U) % 3U == 0U) ? 34U : 33U;
@@ -35,7 +33,7 @@ static uint32_t run_to_crash(Game *g, uint32_t now)
   return now;
 }
 
-/* the frog is up this many screen px (0 on the ground) */
+// how high the frog is in screen px, 0 on the ground
 static int16_t lift(const Game *g) { return (int16_t)(61 - game_frog_bottom(g)); }
 
 TEST(game_ready_then_the_first_jump_starts_the_run)
@@ -61,7 +59,7 @@ TEST(game_jump_arc_held_tapped_and_dropped)
   uint32_t now = 0U, t_air = 0U;
   int16_t apex = 0;
 
-  /* held: about 84 world px up (28 on screen), about 0.55 s in the air */
+  // held: about 84 world px up (28 on screen) and 0.55 s in the air
   game_init(&g, 0U, 1U);
   now = frame(&g, now, true, false);
   while (game_frog_in_air(&g) && (t_air < 2000U))
@@ -73,19 +71,19 @@ TEST(game_jump_arc_held_tapped_and_dropped)
   CHECK(apex >= 26 && apex <= 30);
   CHECK(t_air >= 480U && t_air <= 620U);
 
-  /* a short press after the minimum height is cut: lower */
+  // a short press past the minimum height is cut, so it's lower
   {
     int16_t apex2 = 0;
     game_init(&g, 0U, 1U);
-    now = frame(&g, now, true, false);   /* starts the run (no step yet) */
+    now = frame(&g, now, true, false);   // starts the run, no step yet
     now = frame(&g, now, true, false);
-    now = frame(&g, now, true, false);   /* 4 steps: just past the 30 px minimum */
+    now = frame(&g, now, true, false);   // 4 steps, just past the 30 px minimum
     while (game_frog_in_air(&g)) { now = frame(&g, now, false, false); if (lift(&g) > apex2) { apex2 = lift(&g); } }
     CHECK(apex2 < apex - 4);
     CHECK(apex2 >= 10);
   }
 
-  /* ducking in the air drops fast */
+  // ducking in the air drops fast
   {
     uint32_t t2 = 0U;
     game_init(&g, 0U, 1U);
@@ -103,18 +101,18 @@ TEST(game_clear_start_speed_ramp_and_score)
   game_init(&g, 0U, 3U);
   now = frame(&g, now, true, false);
   now = run_for(&g, now, 2900U, false, false);
-  CHECK_EQ_INT(0, g.n_obs);                       /* 3 clear seconds */
+  CHECK_EQ_INT(0, g.n_obs);                       // nothing in the first 3 seconds
   now = run_for(&g, now, 400U, false, false);
   CHECK(g.n_obs > 0U);
 
-  /* the rules without obstacles in the way: 60 s at 60 steps */
+  // the rules with no obstacles in the way: 60 s at 60 steps
   game_init(&g, 0U, 3U);
   now = frame(&g, now, true, false);
   g.run_ms = 0U;
   for (int i = 0; i < 3600; i++) { g.n_obs = 0U; g.run_ms = 0U; game_update(&g, now += 17U); }
-  /* speed 6 + 0.001 a step */
+  // 6 + 0.001 a step
   CHECK((g.speed_q16 >> 8) >= (uint32_t)(9.5 * 256) && (g.speed_q16 >> 8) <= (uint32_t)(10.1 * 256));
-  /* distance = sum of speeds, score = distance * 0.025 */
+  // distance = sum of speeds, score = distance * 0.025
   CHECK(game_score(&g) >= 700U && game_score(&g) <= 780U);
 }
 
@@ -131,7 +129,7 @@ TEST(game_gaps_follow_the_runner)
     speed = g.speed_q16;
     g.n_obs = 0U;
     g.run_ms = 5000U;
-    /* spawn one through a step and look at it */
+    // run until one spawns and look at it
     g.acc = 0U; g.last_ms = 0U;
     game_update(&g, 17U);
     CHECK_EQ_INT(1, g.n_obs);
@@ -148,25 +146,24 @@ TEST(game_gaps_follow_the_runner)
   }
 }
 
-/* An autopilot. On the ground it looks ahead by playing a copy of the game:
- * it jumps on the last frame from which a held jump still clears what is
- * coming, and ducks under mid-height flyers. If it cannot get far, some
- * obstacle could not be cleared. */
+// Autopilot. On the ground it plays ahead on a copy of the game. It jumps on the last
+// frame where a held jump still clears what's coming, and ducks under flyers in the
+// middle. If it can't get far, there was an obstacle nobody could clear.
 static bool clears(const Game *g0, uint32_t now, int wait)
 {
   Game g = *g0;
   int frames = 0;
   bool up = false;
-  /* frames until the nearest obstacle ahead is behind the frog */
+  // frames until the frog is past the nearest obstacle
   for (uint8_t i = 0U; i < g.n_obs; i++)
   {
     int32_t ox = g.obs[i].x_q8 >> 8, w = (g.obs[i].type == 2U) ? 16 : 6 * g.obs[i].size;
-    int32_t px_per_frame = (int32_t)(g.speed_q16 >> 17);   /* 2 steps of speed / 4 */
+    int32_t px_per_frame = (int32_t)(g.speed_q16 >> 17);   // 2 steps of speed / 4
     if (ox + w < 8) { continue; }
     frames = (int)((ox + w - 8) / px_per_frame) + 2;
     break;
   }
-  if (frames == 0) { return false; }   /* nothing to jump over yet */
+  if (frames == 0) { return false; }   // nothing to jump over yet
   for (int f = 0; f < frames + wait; f++)
   {
     bool jump = (f >= wait) && (!up || game_frog_in_air(&g));
@@ -210,12 +207,12 @@ static uint32_t autopilot(uint32_t seed, uint32_t max_ms)
   while ((game_state(&g) == GAME_PLAY) && ((int32_t)(now - end) < 0))
   {
     bool jump = false, duck = mid_flyer_near(&g);
-    if (game_frog_in_air(&g)) { jump = true; duck = false; }               /* hold for a full jump */
+    if (game_frog_in_air(&g)) { jump = true; duck = false; }               // hold it for a full jump
     else if (!pressed && !duck && danger_ahead(&g, now))
     {
       jump = clears(&g, now, 0);
     }
-    if (!game_frog_in_air(&g) && pressed) { jump = false; }               /* let go after landing */
+    if (!game_frog_in_air(&g) && pressed) { jump = false; }               // let go after landing
     pressed = jump;
     now = frame(&g, now, jump, duck);
   }
@@ -233,7 +230,7 @@ TEST(game_autopilot_gets_far_every_time)
   static const uint32_t seeds[] = { 1U, 2U, 3U, 42U, 77U, 1234U, 99991U, 31337U };
   for (unsigned i = 0; i < sizeof(seeds) / sizeof(seeds[0]); i++)
   {
-    uint32_t score = autopilot(seeds[i], 240000U);   /* 4 minutes, past top speed */
+    uint32_t score = autopilot(seeds[i], 240000U);   // 4 minutes, past top speed
     if (score < 2500U) { printf("  seed %u: crashed at %u\n", (unsigned)seeds[i], (unsigned)score); }
     CHECK(score >= 2500U);
   }
@@ -246,7 +243,7 @@ TEST(game_crash_best_restart_flash_and_flip)
   game_init(&g, 120U, 5U);
   CHECK_EQ_INT(120, game_best(&g));
   now = frame(&g, now, true, false);
-  /* run into things without jumping */
+  // run into things without jumping
   now = run_to_crash(&g, now);
   CHECK_EQ_INT(GAME_OVER, game_state(&g));
   CHECK(game_score(&g) < 120U);
@@ -254,7 +251,7 @@ TEST(game_crash_best_restart_flash_and_flip)
   CHECK(!game_take_new_best(&g));
   CHECK_EQ_INT(120, game_best(&g));
 
-  /* restart only after 0.75 s */
+  // can't restart before 0.75 s
   now = frame(&g, now, true, false);
   CHECK_EQ_INT(GAME_OVER, game_state(&g));
   now = run_for(&g, now, 800U, false, false);
@@ -262,7 +259,7 @@ TEST(game_crash_best_restart_flash_and_flip)
   CHECK_EQ_INT(GAME_PLAY, game_state(&g));
   CHECK_EQ_INT(0, game_score(&g));
 
-  /* a better run: new best once */
+  // a better run, new best only once
   game_init(&g, 3U, 5U);
   now = frame(&g, now, true, false);
   now = run_to_crash(&g, now);
@@ -272,7 +269,7 @@ TEST(game_crash_best_restart_flash_and_flip)
   CHECK(!game_take_new_best(&g));
   CHECK_EQ_INT(game_score(&g), game_best(&g));
 
-  /* every 100 a ping and 3 blinks; every 700 a 12 s flip */
+  // ping and 3 blinks every 100, colours flip for 12 s every 700
   game_init(&g, 0U, 5U);
   now = frame(&g, now, true, false);
   (void)game_take_sfx(&g);
@@ -319,7 +316,7 @@ TEST(game_dump_screens)
   game_reset(&g, now);
   dump(&g, now, "1_ready");
 
-  /* running at 00347 towards toadstools and cattails */
+  // at 00347, running towards toadstools and cattails
   now = frame(&g, now, true, false);
   while (game_frog_in_air(&g)) { now = frame(&g, now, false, false); }
   g.n_obs = 0U;
@@ -328,12 +325,12 @@ TEST(game_dump_screens)
   g.score = 347U; g.run_ms = 20000U;
   dump(&g, now, "2_run");
 
-  /* over the toadstools */
+  // jumping over the toadstools
   g.jumping = true; g.y_q8 = 30 * 256;
   put_obs(&g, 0, 0, 3, 12, 61);
   dump(&g, now, "3_jump");
 
-  /* a dragonfly at duck height, and ducking under it */
+  // a dragonfly at head height, and ducking under it
   g.jumping = false; g.y_q8 = 93 * 256;
   g.n_obs = 0U;
   put_obs(&g, 0, 2, 1, 40, 53);
@@ -343,14 +340,14 @@ TEST(game_dump_screens)
   put_obs(&g, 0, 2, 1, 14, 53);
   dump(&g, now, "5_duck");
 
-  /* crashed into a cattail */
+  // crashed into a cattail
   g.ducking = false;
   g.n_obs = 0U;
   put_obs(&g, 0, 1, 1, 24, 61);
   g.state = GAME_OVER;
   dump(&g, now, "6_over");
 
-  /* the colour flip after 700 */
+  // colours flipped after 700
   game_init(&g, 1234U, 9U);
   now = frame(&g, now, true, false);
   while (game_score(&g) < 705U) { g.n_obs = 0U; now = frame(&g, now, false, false); }

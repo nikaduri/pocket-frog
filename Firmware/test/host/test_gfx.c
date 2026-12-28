@@ -1,7 +1,6 @@
-/**
- * @file    test_gfx.c
- * @brief   Canvas primitives, clipping, bitmaps (raw, masked, flipped, RLE),
- *          fonts, fades and easing.
+/*
+ * Drawing: shapes, clipping, bitmaps (raw, masked, flipped, RLE), fonts, fades and
+ * easing.
  */
 #include "test.h"
 #include "gfx.h"
@@ -30,7 +29,7 @@ static int count_rect(int x0, int y0, int w, int h)
   return n;
 }
 
-/* Same algorithm as tools/gfx_rle.py. */
+// same as tools/gfx_rle.py
 static uint16_t rle_encode(const uint8_t *in, uint16_t n, uint8_t *out)
 {
   uint16_t i = 0, o = 0, lit_start = 0, lit_len = 0;
@@ -94,7 +93,7 @@ TEST(gfx_fill_rect_clips_and_counts)
   gfx_fill_rect(c, 120, 60, 100, 100, GFX_WHITE);
   CHECK_EQ_INT(8 * 4, count_px());
   gfx_clear(c);
-  gfx_fill_rect(c, 3, 5, 7, 13, GFX_WHITE);   /* spans three pages */
+  gfx_fill_rect(c, 3, 5, 7, 13, GFX_WHITE);   // spans three pages
   CHECK_EQ_INT(7 * 13, count_px());
   CHECK(gfx_get(c, 3, 5));
   CHECK(gfx_get(c, 9, 17));
@@ -124,7 +123,7 @@ TEST(gfx_lines_hv_and_diagonal)
   CHECK(gfx_get(c, 10, 2) && gfx_get(c, 0, 5));
   CHECK_EQ_INT(11, count_px());
   gfx_clear(c);
-  gfx_line(c, -100, -100, 300, 300, GFX_WHITE);   /* clipped, no crash */
+  gfx_line(c, -100, -100, 300, 300, GFX_WHITE);   // clips, doesn't crash
   CHECK_EQ_INT(64, count_px());
 }
 
@@ -151,21 +150,21 @@ TEST(gfx_round_rect_cuts_corners_and_outline_fits_fill)
   int filled = count_px();
   CHECK_EQ_INT(30 * 12 - 4, filled);
 
-  /* the outline is inside the fill and closed */
+  // the outline is inside the fill and has no gaps
   gfx_round_rect(c, 10, 10, 30, 12, 2, GFX_INVERT);
   int inner = count_px();
   CHECK(inner < filled);
-  CHECK(!gfx_get(c, 11, 10));     /* outline pixels were inverted away */
-  CHECK(gfx_get(c, 12, 12));      /* the inside stays */
+  CHECK(!gfx_get(c, 11, 10));     // the outline inverted these away
+  CHECK(gfx_get(c, 12, 12));      // the inside is still there
 
-  /* INVERT outline equals WHITE outline: no pixel drawn twice */
+  // INVERT and WHITE give the same outline, so no pixel was drawn twice
   fresh();
   gfx_round_rect(c, 5, 5, 40, 20, 6, GFX_WHITE);
   int white = count_px();
   fresh();
   gfx_round_rect(c, 5, 5, 40, 20, 6, GFX_INVERT);
   CHECK_EQ_INT(white, count_px());
-  /* symmetric */
+  // symmetric
   for (int y = 0; y < 20; y++)
   {
     for (int x = 0; x < 40; x++)
@@ -216,17 +215,17 @@ TEST(gfx_circle_symmetric_and_filled)
   gfx_circle(c, 30, 30, 6, GFX_INVERT);
   CHECK_EQ_INT(ring, count_px());
   fresh();
-  gfx_fill_circle(c, -3, 70, 10, GFX_WHITE);   /* mostly off-screen */
+  gfx_fill_circle(c, -3, 70, 10, GFX_WHITE);   // mostly off-screen
   CHECK(count_px() > 0);
 }
 
-/* 10x3 test image: an arrow pointing right. */
+// 10x3 test image, an arrow pointing right
 static const uint8_t k_arrow[] = {
-  0x30, 0x00,   /* ..##...... */
-  0xFF, 0xC0,   /* ########## */
-  0x30, 0x00,   /* ..##...... */
+  0x30, 0x00,   // ..##......
+  0xFF, 0xC0,   // ##########
+  0x30, 0x00,   // ..##......
 };
-static const uint8_t k_arrow_mask[] = { 0x3C, 0x00, 0xFF, 0xC0, 0x3C, 0x00 };   /* ..####.... */
+static const uint8_t k_arrow_mask[] = { 0x3C, 0x00, 0xFF, 0xC0, 0x3C, 0x00 };   // ..####....
 
 TEST(gfx_bitmap_raw_flip_and_clip)
 {
@@ -251,10 +250,10 @@ TEST(gfx_bitmap_mask_clears_transparent_holes)
   Bitmap b = { 10, 3, 0U, k_arrow, k_arrow_mask };
   gfx_fill_rect(c, 0, 0, 20, 5, GFX_WHITE);
   gfx_bitmap(c, 0, 0, &b, GFX_WHITE, false);
-  /* mask covers columns 2..5 of rows 0 and 2: data 0 there draws black */
+  // the mask covers columns 2..5 of rows 0 and 2, data 0 there draws black
   CHECK(!gfx_get(c, 4, 0) && !gfx_get(c, 5, 2));
   CHECK(gfx_get(c, 2, 0));
-  CHECK(gfx_get(c, 0, 0) && gfx_get(c, 8, 2));   /* outside the mask: untouched */
+  CHECK(gfx_get(c, 0, 0) && gfx_get(c, 8, 2));   // outside the mask, unchanged
   CHECK_EQ_INT(100 - 4, count_px());
 }
 
@@ -287,7 +286,7 @@ TEST(gfx_fonts_have_the_agreed_sizes)
   CHECK_EQ_INT(7, gfx_font_height(&FONT_SMALL));
   CHECK_EQ_INT(12, gfx_font_height(&FONT_MEDIUM));
   CHECK_EQ_INT(24, gfx_font_height(&FONT_DIGITS));
-  /* digits are tabular in every font, so counters don't wobble */
+  // digits are the same width in every font so counters don't wobble
   CHECK_EQ_INT(gfx_text_width(&FONT_SMALL, "1"), gfx_text_width(&FONT_SMALL, "8"));
   CHECK_EQ_INT(gfx_text_width(&FONT_MEDIUM, "1"), gfx_text_width(&FONT_MEDIUM, "0"));
   CHECK_EQ_INT(gfx_text_width(&FONT_DIGITS, "11"), gfx_text_width(&FONT_DIGITS, "47"));
@@ -304,13 +303,13 @@ TEST(gfx_text_draws_and_returns_advance)
   int16_t w = gfx_text(c, 0, 0, &FONT_SMALL, "Hi", GFX_WHITE);
   CHECK_EQ_INT(gfx_text_width(&FONT_SMALL, "Hi"), w);
   CHECK(count_px() > 5);
-  CHECK_EQ_INT(0, count_rect(0, 7, 128, 57));      /* nothing below the 7 rows */
-  CHECK_EQ_INT(0, count_rect(w, 0, 128 - w, 64));  /* nothing past the advance */
+  CHECK_EQ_INT(0, count_rect(0, 7, 128, 57));      // nothing under the 7 rows
+  CHECK_EQ_INT(0, count_rect(w, 0, 128 - w, 64));  // nothing past the advance width
   fresh();
   (void)gfx_text(c, -200, -50, &FONT_DIGITS, "2027", GFX_WHITE);
   (void)gfx_text(c, 120, 60, &FONT_MEDIUM, "Brightness", GFX_WHITE);
   CHECK(count_px() > 0);
-  /* a glyph the font lacks still takes room (drawn as '?') */
+  // a missing glyph still takes up space (drawn as '?')
   CHECK(gfx_text_width(&FONT_DIGITS, "A") > 0);
   fresh();
   int16_t x = gfx_text_center(c, 64, 10, &FONT_MEDIUM, "Music", GFX_WHITE);
@@ -341,7 +340,7 @@ TEST(gfx_ease_and_contrast)
   CHECK_EQ_INT(128, gfx_ease(75, 150));
   uint16_t prev = 0;
   for (uint32_t t = 0; t <= 150; t++) { uint16_t e = gfx_ease(t, 150); CHECK(e >= prev); prev = e; }
-  CHECK(gfx_ease(15, 150) < 15 * 256 / 150);   /* starts slow */
+  CHECK(gfx_ease(15, 150) < 15 * 256 / 150);   // starts slow
   CHECK(gfx_contrast_for(0) < gfx_contrast_for(1));
   CHECK(gfx_contrast_for(1) < gfx_contrast_for(2));
 }

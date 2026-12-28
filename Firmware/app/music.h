@@ -1,21 +1,16 @@
-/**
- * @file    music.h
- * @brief   MusicPlayer "class" and the song catalogue.
+/*
+ * Music player and the list of songs.
  *
- * Owner: music workstream.
+ * The player never blocks. mp_update() runs every frame (more often is fine) and changes
+ * the tone when it's time, so the frog and the shows keep moving while a song plays.
+ * Songs are one note at a time and all of them should fit in 6 KB of flash, see
+ * song_data.c. The buzzer is loudest around 4 kHz, so melodies are moved up to about
+ * 1..4 kHz.
  *
- * The player is non-blocking: mp_update() is called every frame (and may be
- * called more often) and switches tones through TonePort at the right
- * moments, so the frog and the shows keep animating while a song plays.
- * Song data format is up to the music workstream (song_data.c); keep it
- * compact (flash budget for all songs: 6 KB) and monophonic. The buzzer is
- * resonant at 4 kHz, so transpose melodies to sit around 1..4 kHz.
- *
- * Songs: Lonely Day (System of a Down, the Music menu), Happy Birthday,
- * and the Christmas set for New Year: Jingle Bells, We Wish You a Merry
- * Christmas, Last Christmas, Carol of the Bells, All I Want for Christmas
- * Is You, Feliz Navidad, Deck the Halls, Let It Snow, Santa Claus Is Coming
- * to Town (drop the last ones first if flash runs out).
+ * Besides the ones in the Music menu there's Happy Birthday and a set of Christmas songs
+ * for New Year: Jingle Bells, We Wish You a Merry Christmas, Last Christmas, Carol of
+ * the Bells, All I Want for Christmas Is You, Feliz Navidad, Deck the Halls, Let It
+ * Snow, Santa Claus Is Coming to Town. If flash runs out, drop them from the end.
  */
 #ifndef APP_MUSIC_H
 #define APP_MUSIC_H
@@ -36,37 +31,37 @@ typedef enum
   SONG_DECK_THE_HALLS,
   SONG_LET_IT_SNOW,
   SONG_SANTA_CLAUS,
-  SONG_BEST_OF_BOTH,       /* Hannah Montana, in the Music menu */
-  SONG_NO_SURPRISES,       /* Radiohead, in the Music menu after Lonely Day */
-  SONG_21_GUNS,            /* Green Day, in the Music menu after No Surprises */
-  SONG_SELFLESS,           /* The Strokes, in the Music menu after Best of Both Worlds */
-  SONG_ODE_TO_THE_METS,    /* The Strokes, last in the Music menu */
-  SONG_I_WANNA_BE_YOURS,   /* Arctic Monkeys, in the Music menu after No Surprises */
-  SONG_PLACE_FOR_MY_HEAD,  /* Linkin Park, in the Music menu after I Wanna Be Yours */
-  SONG_FANFARE,            /* golden birthday crowning, not in the menu */
+  SONG_BEST_OF_BOTH,       // Hannah Montana, in the menu
+  SONG_NO_SURPRISES,       // Radiohead, in the menu after Lonely Day
+  SONG_21_GUNS,            // Green Day, in the menu after No Surprises
+  SONG_SELFLESS,           // The Strokes, in the menu after Best of Both Worlds
+  SONG_ODE_TO_THE_METS,    // The Strokes, last in the menu
+  SONG_I_WANNA_BE_YOURS,   // Arctic Monkeys, in the menu after No Surprises
+  SONG_PLACE_FOR_MY_HEAD,  // Linkin Park, in the menu after I Wanna Be Yours
+  SONG_FANFARE,            // for the golden birthday crown, not in the menu
   SONG_COUNT,
 } SongId;
 
-/* Catalogue (song_data.c). */
-const char *song_title(SongId id);          /* shown in the Music list */
-uint32_t    song_length_ms(SongId id);       /* 0 if the song has no data */
-uint8_t     song_menu_count(void);          /* songs in the Music menu */
-SongId      song_menu_at(uint8_t index);    /* index 0 = Lonely Day */
+// song list (song_data.c)
+const char *song_title(SongId id);          // as shown in the Music list
+uint32_t    song_length_ms(SongId id);       // 0 if the song has no data
+uint8_t     song_menu_count(void);          // how many songs are in the Music menu
+SongId      song_menu_at(uint8_t index);    // index 0 = Lonely Day
 uint8_t     song_xmas_count(void);
 SongId      song_xmas_at(uint8_t index);
-/* Random Christmas song index, never equal to `last` when count > 1. */
+// random Christmas song, never the same as `last` if there's more than one
 uint8_t     song_xmas_pick(uint8_t last, uint32_t random);
 
-/* Output to the buzzer. Target implementation: app/hw/hw_tone.c (TIM2_CH4
- * PWM on PA3; VDD_SW must be on). */
+// Output to the buzzer. The real one is app/hw/hw_tone.c, TIM2_CH4 PWM on PA3, and needs
+// VDD_SW on.
 typedef struct
 {
   void *ctx;
-  void (*tone)(void *ctx, uint16_t freq_hz);   /* start or change pitch */
+  void (*tone)(void *ctx, uint16_t freq_hz);   // start, or change the pitch
   void (*silence)(void *ctx);
-  /* Optional (may be NULL): a short burst timed by the hardware itself, for
-   * the UI click. Without it the player uses tone() and ends the burst on the
-   * first mp_update() after it is due (see mp_next_event_ms). */
+  // Short burst timed by the hardware, for the UI click. Can be NULL. Then the player
+  // uses tone() and stops it on the first mp_update() after it's due (see
+  // mp_next_event_ms).
   void (*click)(void *ctx, uint16_t freq_hz, uint16_t ms);
 } TonePort;
 
@@ -76,38 +71,37 @@ typedef struct
   SongId   song;
   bool     playing;
   uint32_t start_ms;
-  const void *priv_song;   /* owned by music.c */
-  uint32_t priv[6];        /* sequencer position and click, owned by music.c */
+  const void *priv_song;   // only music.c uses this
+  uint32_t priv[6];        // position in the song and the click, only music.c uses this
 } MusicPlayer;
 
 void     mp_init(MusicPlayer *p, const TonePort *out);
 void     mp_play(MusicPlayer *p, SongId id, uint32_t now_ms);
 void     mp_stop(MusicPlayer *p);
-void     mp_update(MusicPlayer *p, uint32_t now_ms);   /* call every frame */
+void     mp_update(MusicPlayer *p, uint32_t now_ms);   // every frame
 bool     mp_is_playing(const MusicPlayer *p);
 uint32_t mp_elapsed_ms(const MusicPlayer *p, uint32_t now_ms);
 
-/* Beat information so the frog can dance on the beat. */
-uint16_t mp_beat_ms(const MusicPlayer *p);              /* 0 when stopped */
-bool     mp_note_started(const MusicPlayer *p);         /* a note began in the last update */
+// beat info so the frog can dance to it
+uint16_t mp_beat_ms(const MusicPlayer *p);              // 0 if stopped
+bool     mp_note_started(const MusicPlayer *p);         // a note started in the last update
 
-/* A short UI click (about 2 ms) unless a song is playing. */
+// short UI click, about 2 ms, skipped while a song is playing
 void     mp_click(MusicPlayer *p, uint32_t now_ms);
 
-/* The frog's giggle (a boop on the home screen): a few high chirps, about
- * 0.3 s. Played like a tiny song, so mp_is_playing() is true meanwhile.
- * Ignored while a real song plays; a new giggle restarts a running one. */
+// The frog's giggle when you boop it, a few high chirps in about 0.3 s. It plays like a
+// tiny song, so mp_is_playing() is true during it. Doesn't interrupt a real song.
+// Giggling again restarts it.
 void     mp_giggle(MusicPlayer *p, uint32_t now_ms);
 
-/* A Frog Run sound: 1 jump, 2 score ping, 3 crash (GameSfx values).
- * Ignored while a real song plays. */
+// Frog Run sounds (GameSfx): 1 jump, 2 score ping, 3 crash. Doesn't interrupt a real
+// song.
 void     mp_game_sfx(MusicPlayer *p, uint8_t which, uint32_t now_ms);
 
-/* When the player next needs an mp_update() to keep exact time: the next
- * note change or the end of a click, or `limit_ms` if that comes first (or
- * nothing is pending). The main loop sleeps until min(frame end, this) and
- * calls mp_update() there, so notes do not jitter by a whole frame. */
+// When mp_update() has to run next to stay in time: the next note change, the end of a
+// click, or limit_ms if nothing comes before it. The main loop sleeps until this or the
+// end of the frame, so notes aren't off by a whole frame.
 uint32_t mp_next_event_ms(const MusicPlayer *p, uint32_t limit_ms);
 
 
-#endif /* APP_MUSIC_H */
+#endif // APP_MUSIC_H

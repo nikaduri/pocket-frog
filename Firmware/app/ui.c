@@ -1,12 +1,8 @@
-/**
- * @file    ui.c
- * @brief   Ui: every screen of the UI/UX doc, the navigation between them,
- *          and drawing. See ui.h. Pure C, no hardware.
- *
- * One rule everywhere: BTN1 moves (NEXT, long = BACK), BTN2 acts (OK).
- * Screen changes fade through black in CFG_UI_TRANSITION_MS (the status bar
- * stays put when both screens have it); the menu slides; the panel fades in
- * at wake-up and out before Shutdown (dither + contrast together).
+/*
+ * BTN1 always moves (NEXT, long = BACK) and BTN2 always does something (OK). Changing
+ * screens fades through black in CFG_UI_TRANSITION_MS, but the status bar stays if both
+ * screens have it. The menu slides. The whole panel fades in at wake-up and out before
+ * Shutdown, with dither and contrast together.
  */
 #include "ui.h"
 #include "rng.h"
@@ -15,20 +11,20 @@
 #include "config.h"
 #include <string.h>
 
-/* ------------------------------------------------------------ state */
+// state
 
-#define NO_SCREEN   UI_SCR_COUNT    /* "black": the wake-up fade starts from it */
+#define NO_SCREEN   UI_SCR_COUNT    // black, the wake-up fade starts from here
 #define MENU_MAX    7U
-#define ABOUT_PAGES 3U              /* owner, firmware, device */
-#define SOUND_ROWS  3U              /* Volume, Clicks, Back */
+#define ABOUT_PAGES 3U              // owner, firmware, device
+#define SOUND_ROWS  3U              // Volume, Clicks, Back
 #define SB_H        CFG_STATUSBAR_H
 #define HINT_Y      57
-#define LIST_ROWS   2U              /* visible music list rows (blue part) */
+#define LIST_ROWS   2U              // music list rows that fit in the blue part
 
 typedef struct
 {
   uint8_t  screen;
-  uint8_t  from;              /* screen being faded out, NO_SCREEN = black */
+  uint8_t  from;              // screen that's fading out, NO_SCREEN = black
   uint8_t  menu_items[MENU_MAX];
   uint8_t  menu_count;
   uint8_t  menu_sel;
@@ -43,7 +39,7 @@ typedef struct
   int8_t   pending_adjust;
   bool     contrast_sent;
   bool     bowing;
-  bool     sleep_fade;        /* goodnight / please charge: fading out */
+  bool     sleep_fade;        // goodnight or please charge is fading out
   bool     pending_save;
   bool     pending_set_bright;
   bool     pending_xmas;
@@ -51,12 +47,12 @@ typedef struct
   uint8_t  snd_volume;
   bool     snd_click;
   bool     song_was_playing;
-  int16_t  fix_total;         /* clock fix: minutes moved so far */
-  uint32_t start_ms;          /* ui_init: the wake-up fade */
-  uint32_t screen_ms;         /* current screen entered */
-  uint32_t anim_ms;           /* menu slide / list highlight start */
-  uint32_t phase_ms;          /* bow start, sleep fade start */
-  uint32_t fix_press_ms;      /* clock fix: last press (or entry) */
+  int16_t  fix_total;         // minutes moved so far in the clock fix
+  uint32_t start_ms;          // ui_init, for the wake-up fade
+  uint32_t screen_ms;         // when this screen opened
+  uint32_t anim_ms;           // start of the menu slide or list highlight
+  uint32_t phase_ms;          // start of the bow or the sleep fade
+  uint32_t fix_press_ms;      // last press in the clock fix, or when it opened
 } UiState;
 
 _Static_assert(sizeof(UiState) <= sizeof(((Ui *)0)->priv), "Ui.priv too small for UiState");
@@ -68,7 +64,7 @@ static bool is_home_layout(uint8_t s) { return (s == UI_SCR_HOME) || (s == UI_SC
 
 static uint8_t list_rows(void) { return (uint8_t)(song_menu_count() + 1U); }
 
-/* ------------------------------------------------------------ navigation */
+// navigation
 
 static void go(Ui *u, uint8_t scr, uint32_t now)
 {
@@ -76,7 +72,7 @@ static void go(Ui *u, uint8_t scr, uint32_t now)
   s->from = s->screen;
   s->screen = scr;
   s->screen_ms = now;
-  s->anim_ms = now - CFG_UI_SLIDE_MS;   /* no slide in progress */
+  s->anim_ms = now - CFG_UI_SLIDE_MS;   // not sliding
   s->sleep_fade = false;
   switch (scr)
   {
@@ -86,12 +82,12 @@ static void go(Ui *u, uint8_t scr, uint32_t now)
     case UI_SCR_PLEASE_CHARGE: frog_play(u->frog, FROG_ACT_TIRED, now); break;
     case UI_SCR_CHARGING:      frog_play(u->frog, FROG_ACT_SLEEPING, now); break;
     case UI_SCR_PLAYING:       frog_play(u->frog, FROG_ACT_DANCE, now); break;
-    case UI_SCR_SHOW:          break;   /* the show owns the frog */
+    case UI_SCR_SHOW:          break;   // the show owns the frog
     default:                   if (u->frog->action != FROG_ACT_IDLE) { frog_play(u->frog, FROG_ACT_IDLE, now); } break;
   }
 }
 
-/* The gift lock: straight in from black (no glimpse of the screen before). */
+// gift lock: straight from black, so the screen before never shows
 static void lock(Ui *u, uint32_t now)
 {
   UiState *s = st(u);
@@ -99,7 +95,7 @@ static void lock(Ui *u, uint32_t now)
   s->bowing = false;
   go(u, UI_SCR_LOCKED, now);
   s->from = NO_SCREEN;
-  s->phase_ms = now - CFG_UI_LOCK_SHAKE_MS;   /* no shake */
+  s->phase_ms = now - CFG_UI_LOCK_SHAKE_MS;   // not shaking
 }
 
 static bool lock_allows(uint8_t scr)
@@ -169,7 +165,7 @@ static void set_preview(UiState *s, uint8_t level)
   s->pending_bright = level;
 }
 
-/* ------------------------------------------------------------ public */
+// public
 
 void ui_init(Ui *u, Frog *frog, MusicPlayer *music, Show *show,
              UiStart start, const UiEnv *env, uint32_t seed, uint32_t now_ms)
@@ -202,10 +198,10 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
   switch (s->screen)
   {
     case UI_SCR_SHOW:
-      if ((ev == BTN_BACK) || (ev == BTN_HOME)) { show_skip(u->show); }   /* ends on home */
+      if ((ev == BTN_BACK) || (ev == BTN_HOME)) { show_skip(u->show); }   // back to home
       return;
     case UI_SCR_GAME:
-      /* in a run the buttons are moves (game_input); BTN2 presses start runs */
+      // during a run the buttons go to the game through game_input, BTN2 starts a run
       if (game_state(u->game) == GAME_PLAY) { return; }
       if (ev == BTN_HOME) { go(u, UI_SCR_HOME, now_ms); }
       else if ((ev == BTN_NEXT) || (ev == BTN_BACK)) { open_menu(u, env, UI_MENU_GAME, now_ms); }
@@ -214,16 +210,16 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
     case UI_SCR_PLEASE_CHARGE:
       return;
     case UI_SCR_LOCKED:
-      if (ev == BTN_SECRET) { break; }               /* the hidden clock fix still works */
+      if (ev == BTN_SECRET) { break; }               // the hidden clock fix still works here
       if (!s->sleep_fade)
       {
-        if (ev == BTN_HOME) { s->sleep_fade = true; } /* BTN2 long: fade out, Shutdown */
-        s->phase_ms = now_ms;                        /* anything else: the countdown shakes "no" */
+        if (ev == BTN_HOME) { s->sleep_fade = true; } // BTN2 long: fade out and Shutdown
+        s->phase_ms = now_ms;                        // anything else: the text shakes "no"
       }
       return;
     case UI_SCR_CLOCK_FIX:
       if (ev == BTN_SECRET) { go(u, env->clock_trusted ? UI_SCR_HOME : UI_SCR_CLOCK_ERROR, now_ms); }
-      else if (ev == BTN_HOME) { s->fix_press_ms = now_ms; }   /* a slow -1 press: not a minute */
+      else if (ev == BTN_HOME) { s->fix_press_ms = now_ms; }   // just a slow -1 press, don't change the minute
       else
       {
         int8_t d = (ev == BTN_OK) ? -1 : 1;
@@ -233,7 +229,7 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
       }
       return;
     case UI_SCR_GOODNIGHT:
-      if (ev == BTN_HOME) { return; }   /* asked for it: keep going to sleep */
+      if (ev == BTN_HOME) { return; }   // they asked for it, keep going to sleep
       if (ev != BTN_SECRET)
       {
         go(u, UI_SCR_HOME, now_ms);
@@ -260,7 +256,7 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
     {
       case UI_SCR_HOME:
       case UI_SCR_CLOCK_ERROR:
-        go(u, UI_SCR_GOODNIGHT, now_ms);          /* yawn, fade, Shutdown */
+        go(u, UI_SCR_GOODNIGHT, now_ms);          // yawn, fade, Shutdown
         break;
       case UI_SCR_PLAYING:
         mp_stop(u->music);
@@ -269,10 +265,10 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
         go(u, UI_SCR_HOME, now_ms);
         break;
       case UI_SCR_BRIGHTNESS:
-        if (!env->brightness_locked) { set_preview(s, s->bright_orig); }   /* unsaved: undo */
+        if (!env->brightness_locked) { set_preview(s, s->bright_orig); }   // not saved, put it back
         go(u, UI_SCR_HOME, now_ms);
         break;
-      default:                                     /* menu, lists, notices, charging */
+      default:                                     // menu, lists, notices, charging
         go(u, UI_SCR_HOME, now_ms);
         break;
     }
@@ -316,7 +312,7 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
             break;
           case UI_MENU_GAME:
             game_reset(u->game, now_ms);
-            /* the OK press that opened it is still down: not a jump */
+            // OK is still down from opening the game, that's not a jump
             game_input(u->game, env->btn2_down, env->btn1_down, now_ms);
             go(u, UI_SCR_GAME, now_ms);
             break;
@@ -348,7 +344,7 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
       {
         s->snd_volume = (uint8_t)((s->snd_volume + 1U) % (uint8_t)VOL_COUNT);
         s->pending_sound = true;
-        mp_giggle(u->music, now_ms);      /* hear the new level (the app sets it this frame) */
+        mp_giggle(u->music, now_ms);      // so you hear the new volume (the app sets it this frame)
       }
       else
       {
@@ -363,7 +359,8 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
       break;
 
     case UI_SCR_PLAYING:
-      if (ev == BTN_OK) { leave_playing(u, now_ms); }   /* BTN1 does nothing: no stray skips */
+      if (ev == BTN_OK) { leave_playing(u, now_ms); }   // BTN1 does nothing here, too easy to skip by
+                                                        // accident
       break;
 
     case UI_SCR_BRIGHTNESS:
@@ -407,7 +404,7 @@ bool ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms)
 
   if (power_action == (uint8_t)PP_EMPTY_SHUTDOWN)
   {
-    if (ending) { return true; }          /* already on its way down */
+    if (ending) { return true; }          // already going to sleep
     if ((scr == UI_SCR_SHOW) && show_running(u->show)) { show_skip(u->show); }
     mp_stop(u->music);
     s->bowing = false;
@@ -415,7 +412,7 @@ bool ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms)
   }
   else if (scr == UI_SCR_LOCKED)
   {
-    /* no charging screen; idle: fade the lock screen out, then Shutdown */
+    // no charging screen here. When idle, fade out the lock screen and shut down.
     if ((power_action == (uint8_t)PP_GOODNIGHT) && !s->sleep_fade) { s->sleep_fade = true; s->phase_ms = now_ms; }
   }
   else if (power_action == (uint8_t)PP_GOODNIGHT)
@@ -441,7 +438,7 @@ void ui_event_began(Ui *u, const UiEnv *env, uint32_t now_ms)
   if ((scr == UI_SCR_EMPTY_ICON) || (scr == UI_SCR_PLEASE_CHARGE)) { return; }
   if ((scr == UI_SCR_SHOW) && show_running(u->show)) { return; }
   s->bowing = false;
-  start_show(u, env, now_ms);      /* stops any song; go() ends a sleep fade */
+  start_show(u, env, now_ms);      // stops a song, and go() cancels a sleep fade
 }
 
 void ui_show_sync_midnight(Ui *u, uint32_t ms_to_midnight, uint32_t now_ms)
@@ -470,7 +467,7 @@ void ui_update(Ui *u, const UiEnv *env, UiOutput *out, uint32_t now_ms)
   if (env->locked && !lock_allows(s->screen))           { lock(u, now_ms); }
   else if (!env->locked && (s->screen == UI_SCR_LOCKED)) { go(u, UI_SCR_HOME, now_ms); }
 
-  /* screen logic */
+  // per-screen stuff
   switch (s->screen)
   {
     case UI_SCR_SHOW:
@@ -516,7 +513,7 @@ void ui_update(Ui *u, const UiEnv *env, UiOutput *out, uint32_t now_ms)
       out->busy = true;
       if ((uint32_t)(now_ms - s->fix_press_ms) >= CFG_UI_FIX_IDLE_MS)
       {
-        /* nobody is setting the clock (both buttons pressed in a bag?) */
+        // nobody is really setting the clock (both buttons squashed in a bag?)
         go(u, env->clock_trusted ? UI_SCR_HOME : UI_SCR_CLOCK_ERROR, now_ms);
         out->busy = false;
       }
@@ -551,7 +548,7 @@ void ui_update(Ui *u, const UiEnv *env, UiOutput *out, uint32_t now_ms)
   }
   if (s->sleep_fade && ((uint32_t)(now_ms - s->phase_ms) >= CFG_UI_SLEEP_FADE_MS)) { out->sleep_now = true; }
 
-  /* the frog: outfit, idle after one-shot moves, animation, sounds */
+  // frog: outfit, back to idle after one-shots, animation, sounds
   if (s->screen != UI_SCR_SHOW)
   {
     outfit = (env->today != EVENT_NONE) ? FROG_HAT : 0U;
@@ -568,7 +565,7 @@ void ui_update(Ui *u, const UiEnv *env, UiOutput *out, uint32_t now_ms)
     out->sfx = frog_take_sfx(u->frog);
   }
 
-  /* requests to the app */
+  // what we need from the app
   if (s->pending_set_bright) { out->set_brightness = true; out->brightness = (Brightness)s->pending_bright; }
   if (s->pending_save)       { out->save_settings = true; out->brightness = (Brightness)s->pending_bright; }
   if (s->pending_xmas)       { out->xmas_song_set = true; out->xmas_song = s->xmas_song; }
@@ -599,7 +596,7 @@ uint8_t    ui_list_selected(const Ui *u)       { return cst(u)->list_sel; }
 Brightness ui_brightness_selected(const Ui *u) { return (Brightness)cst(u)->bright_sel; }
 bool       ui_button_clicks(const Ui *u)       { return cst(u)->screen != UI_SCR_GAME; }
 
-/* ============================================================ drawing */
+// drawing
 
 static const GfxColor W = GFX_WHITE;
 static const GfxColor K = GFX_BLACK;
@@ -630,7 +627,7 @@ static void fmt_mmss(char *p, uint32_t ms)
   (void)fmt_2(p, s % 60U);
 }
 
-/* Text cut to max_w pixels, ending in ".." when it doesn't fit. */
+// text cut to max_w px, with ".." at the end if it doesn't fit
 static void text_fit(Canvas *c, int16_t x, int16_t y, const Font *f, const char *s, int16_t max_w, GfxColor col)
 {
   char buf[40];
@@ -647,13 +644,13 @@ static void text_fit(Canvas *c, int16_t x, int16_t y, const Font *f, const char 
   (void)gfx_text(c, x, y, f, buf, col);
 }
 
-/* ------------------------------------------------------------ icons */
+// icons
 
-static const uint8_t k_bolt_data[] = { 0x18, 0x30, 0x60, 0xF8, 0x30, 0x60, 0xC0 };   /* 5x7 */
+static const uint8_t k_bolt_data[] = { 0x18, 0x30, 0x60, 0xF8, 0x30, 0x60, 0xC0 };   // 5x7
 static const Bitmap  k_bolt = { 5, 7, 0U, k_bolt_data, NULL };
-static const uint8_t k_note_data[] = { 0x30, 0x28, 0x24, 0x20, 0xE0, 0xE0, 0x40 };   /* 6x7 eighth note */
+static const uint8_t k_note_data[] = { 0x30, 0x28, 0x24, 0x20, 0xE0, 0xE0, 0x40 };   // 6x7 eighth note
 static const Bitmap  k_note = { 6, 7, 0U, k_note_data, NULL };
-static const uint8_t k_back_data[] = { 0x20, 0x60, 0xFC, 0x64, 0x24, 0x04, 0x18 };   /* 6x7 return arrow */
+static const uint8_t k_back_data[] = { 0x20, 0x60, 0xFC, 0x64, 0x24, 0x04, 0x18 };   // 6x7 return arrow
 static const Bitmap  k_back = { 6, 7, 0U, k_back_data, NULL };
 
 static GfxColor other(GfxColor c) { return (c == W) ? K : W; }
@@ -679,7 +676,7 @@ static void icon_sun(Canvas *c, int16_t cx, int16_t cy, uint8_t r, GfxColor col)
   }
 }
 
-/* Speaker with `waves` arcs (0..2), about 18 x 13 px around cx, cy. */
+// speaker with 0..2 waves, about 18 x 13 px around cx, cy
 static void icon_speaker(Canvas *c, int16_t cx, int16_t cy, uint8_t waves, GfxColor col)
 {
   int16_t x = (int16_t)(cx - 8);
@@ -694,7 +691,7 @@ static void icon_speaker(Canvas *c, int16_t cx, int16_t cy, uint8_t waves, GfxCo
   }
 }
 
-/* Heart, about 15 x 13 px around cx, cy. */
+// heart, about 15 x 13 px around cx, cy
 static void icon_heart(Canvas *c, int16_t cx, int16_t cy, GfxColor col)
 {
   gfx_fill_circle(c, (int16_t)(cx - 4), (int16_t)(cy - 2), 4, col);
@@ -702,12 +699,11 @@ static void icon_heart(Canvas *c, int16_t cx, int16_t cy, GfxColor col)
   for (int16_t i = 0; i < 8; i++) { gfx_hline(c, (int16_t)(cx - 8 + i), (int16_t)(cy + i), (int16_t)(17 - 2 * i), col); }
 }
 
-/* Small 7 x 6 heart (About page). */
+// small 7 x 6 heart for the About page
 static const uint8_t k_heart_data[] = { 0x6C, 0xFE, 0xFE, 0x7C, 0x38, 0x10 };
 static const Bitmap  k_heart = { 7, 6, 0U, k_heart_data, NULL };
 
-/* 23 x 42 Christmas tree: star, three tiers with garlands and ornaments,
- * trunk (home screen, Dec 25 to Jan 16). */
+// 23 x 42 Christmas tree: star, three tiers with garlands and ornaments, trunk
 static const uint8_t k_tree_data[] = {
   0x00, 0x10, 0x00, 0x00, 0x7C, 0x00, 0x00, 0x38, 0x00, 0x00, 0x28, 0x00,
   0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x38, 0x00, 0x00, 0x38, 0x00,
@@ -730,7 +726,7 @@ static bool xmas_season(const UiEnv *env)
          (((d->month == 12U) && (d->day >= CFG_XMAS_FROM_DAY)) || ((d->month == 1U) && (d->day <= CFG_XMAS_TO_DAY)));
 }
 
-/* Left of the frog, standing on the bottom row; the star twinkles. */
+// left of the frog on the bottom row, with a twinkling star
 static void draw_tree(Canvas *c, uint32_t now)
 {
   const int16_t x = 3, y = GFX_H - 42, sx = x + 11, sy = y + 2;
@@ -752,9 +748,9 @@ static void icon_frog_face(Canvas *c, int16_t cx, int16_t cy, GfxColor col)
   gfx_fill_circle(c, (int16_t)(cx + 5), (int16_t)(cy - 4), 4, col);
   gfx_fill_circle(c, (int16_t)(cx - 5), (int16_t)(cy - 4), 2, o);
   gfx_fill_circle(c, (int16_t)(cx + 5), (int16_t)(cy - 4), 2, o);
-  gfx_pixel(c, (int16_t)(cx - 4), (int16_t)(cy - 5), col);     /* eye shine */
+  gfx_pixel(c, (int16_t)(cx - 4), (int16_t)(cy - 5), col);     // shine in the eye
   gfx_pixel(c, (int16_t)(cx + 6), (int16_t)(cy - 5), col);
-  gfx_hline(c, (int16_t)(cx - 3), (int16_t)(cy + 4), 7, o);    /* smile */
+  gfx_hline(c, (int16_t)(cx - 3), (int16_t)(cy + 4), 7, o);    // smile
   gfx_pixel(c, (int16_t)(cx - 4), (int16_t)(cy + 3), o);
   gfx_pixel(c, (int16_t)(cx + 4), (int16_t)(cy + 3), o);
 }
@@ -763,11 +759,11 @@ static void icon_cake(Canvas *c, int16_t cx, int16_t cy, GfxColor col, uint32_t 
 {
   GfxColor o = other(col);
   gfx_fill_round_rect(c, (int16_t)(cx - 9), (int16_t)(cy - 1), 19, 10, 2, col);
-  for (int16_t x = -7; x <= 7; x += 2) { gfx_pixel(c, (int16_t)(cx + x), (int16_t)(cy + 2 + ((x / 2) & 1)), o); }  /* icing */
+  for (int16_t x = -7; x <= 7; x += 2) { gfx_pixel(c, (int16_t)(cx + x), (int16_t)(cy + 2 + ((x / 2) & 1)), o); }  // icing
   gfx_hline(c, (int16_t)(cx - 9), (int16_t)(cy + 5), 19, o);
   gfx_fill_rect(c, (int16_t)(cx - 1), (int16_t)(cy - 7), 3, 5, col);
   gfx_fill_circle(c, cx + 0, (int16_t)(cy - 10), 1, col);
-  gfx_pixel(c, (int16_t)(cx + (((now / 160U) & 1U) ? 1 : 0)), (int16_t)(cy - 12), col);   /* flicker */
+  gfx_pixel(c, (int16_t)(cx + (((now / 160U) & 1U) ? 1 : 0)), (int16_t)(cy - 12), col);   // flicker
 }
 
 static void icon_firework(Canvas *c, int16_t cx, int16_t cy, GfxColor col, uint32_t now)
@@ -794,7 +790,7 @@ static void icon_lock(Canvas *c, int16_t cx, int16_t cy, GfxColor col)
   gfx_vline(c, cx, (int16_t)(cy + 2), 4, o);
 }
 
-/* Battery outline with a nub; fill_px of the inside filled. */
+// battery outline with the nub, fill_px of it filled
 static void icon_battery(Canvas *c, int16_t x, int16_t y, int16_t w, int16_t h, int16_t fill_px, bool outline, GfxColor col)
 {
   int16_t nub_h = (int16_t)(h / 2);
@@ -805,7 +801,7 @@ static void icon_battery(Canvas *c, int16_t x, int16_t y, int16_t w, int16_t h, 
 
 static void icon_plug(Canvas *c, int16_t x, int16_t y, GfxColor col)
 {
-  /* cable from the left edge into a plug whose prongs point right, x..x+20 */
+  // cable from the left edge into a plug with its prongs to the right, x..x+20
   gfx_line(c, 0, (int16_t)(y + 9), (int16_t)(x - 4), (int16_t)(y + 9), col);
   gfx_line(c, (int16_t)(x - 4), (int16_t)(y + 9), x, (int16_t)(y + 5), col);
   gfx_fill_round_rect(c, x, (int16_t)(y + 1), 10, 9, 2, col);
@@ -828,15 +824,15 @@ static void icon_cracked_clock(Canvas *c, int16_t cx, int16_t cy, uint8_t r, Gfx
   GfxColor o = other(col);
   gfx_circle(c, cx, cy, r, col);
   gfx_circle(c, cx, cy, (uint8_t)(r - 1U), col);
-  for (uint8_t i = 0; i < 4U; i++)   /* hour ticks */
+  for (uint8_t i = 0; i < 4U; i++)   // hour marks
   {
     static const int8_t d[4][2] = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } };
     gfx_pixel(c, (int16_t)(cx + d[i][0] * (r - 4)), (int16_t)(cy + d[i][1] * (r - 4)), col);
   }
-  gfx_line(c, cx, cy, (int16_t)(cx - 3), (int16_t)(cy - r + 5), col);   /* hands, stopped */
+  gfx_line(c, cx, cy, (int16_t)(cx - 3), (int16_t)(cy - r + 5), col);   // hands, not moving
   gfx_line(c, cx, cy, (int16_t)(cx + r - 4), (int16_t)(cy + 2), col);
   gfx_fill_circle(c, cx, cy, 1, col);
-  /* the crack: a black zigzag through the ring with a lifted shard */
+  // the crack: a black zigzag through the ring with a piece lifted off
   gfx_line(c, (int16_t)(cx + 2), (int16_t)(cy - r - 1), (int16_t)(cx + 4), (int16_t)(cy - r + 4), o);
   gfx_line(c, (int16_t)(cx + 3), (int16_t)(cy - r - 1), (int16_t)(cx + 5), (int16_t)(cy - r + 4), o);
   gfx_line(c, (int16_t)(cx + 4), (int16_t)(cy - r + 4), (int16_t)(cx + 1), (int16_t)(cy - r + 7), col);
@@ -845,10 +841,10 @@ static void icon_cracked_clock(Canvas *c, int16_t cx, int16_t cy, uint8_t r, Gfx
   gfx_pixel(c, (int16_t)(cx + r + 4), (int16_t)(cy - r - 1), col);
 }
 
-/* ------------------------------------------------------------ chrome */
+// status bar and titles
 
-/* Two-colour panel: the yellow band (rows 0..YB-1) holds the battery and the
- * screen's title; everything else sits in the blue part, from row BLUE. */
+// Yellow part (rows 0..YB-1): battery and title. Everything else is in the blue part,
+// from row BLUE down.
 #define YB    CFG_YELLOW_ROWS
 #define BLUE  (CFG_YELLOW_ROWS + 1)
 
@@ -860,7 +856,7 @@ static void draw_status(Canvas *c, const UiEnv *env, const char *title, uint32_t
   bool low = (env->battery_state == BATT_LOW) || (env->battery_state == BATT_EMPTY);
 
   if (title != NULL) { text_fit(c, 0, 2, &FONT_MEDIUM, title, 92, W); }
-  if (!low || (((now / 500U) & 1U) == 0U))   /* the outline blinks below 20 % */
+  if (!low || (((now / 500U) & 1U) == 0U))   // outline blinks under 20 %
   {
     gfx_round_rect(c, bx, by, bw, 9, 2, W);
     gfx_fill_rect(c, (int16_t)(bx + bw), (int16_t)(by + 3), 2, 3, W);
@@ -889,13 +885,13 @@ static void draw_hints(Canvas *c, const char *btn1, const char *btn2)
 
 static void draw_frog(const Ui *u, Canvas *c, int16_t x, int16_t y, uint8_t scale, uint32_t now)
 {
-  Frog f = *u->frog;   /* a copy: drawing never moves the real frog */
+  Frog f = *u->frog;   // a copy, drawing shouldn't move the real frog
   f.x = x;
   f.y = y;
   frog_draw(&f, c, now, scale);
 }
 
-/* ------------------------------------------------------------ screens */
+// screens
 
 static const char *menu_name(uint8_t item)
 {
@@ -985,7 +981,7 @@ static void draw_music(const UiState *s, Canvas *c, uint32_t now)
       text_fit(c, 17, (int16_t)(y + 1), &FONT_MEDIUM, song_title(song_menu_at(row)), 104, GFX_INVERT);
     }
   }
-  if (rows > LIST_ROWS)   /* scroll marks */
+  if (rows > LIST_ROWS)   // scroll arrows
   {
     if (first > 0) { gfx_pixel(c, 126, top - 2, W); }
     if (first + (int16_t)LIST_ROWS < rows) { gfx_pixel(c, 126, (int16_t)(top + LIST_ROWS * pitch), W); }
@@ -1009,9 +1005,9 @@ static void draw_playing(const Ui *u, const UiState *s, Canvas *c, uint32_t now)
     (void)gfx_text(c, (int16_t)(2 - off + tw + gap), 2, &FONT_MEDIUM, title, W);
   }
 
-  draw_frog(u, c, 32, BLUE + 4, 2, now);   /* the dancing frog bobs ~4 rows above its box */
+  draw_frog(u, c, 32, BLUE + 4, 2, now);   // the frog bobs about 4 rows above its box when it dances
 
-  if (!s->bowing)   /* little notes floating up beside the frog, in the blue part */
+  if (!s->bowing)   // little notes floating up next to the frog, still in the blue part
   {
     static const int8_t base_x[4] = { 14, 106, 24, 98 };
     for (uint8_t i = 0; i < 4U; i++)
@@ -1105,7 +1101,7 @@ static void draw_low_notice(const Ui *u, Canvas *c, uint32_t now)
   (void)gfx_text_center(c, 64, 52, &FONT_SMALL, "please charge", W);
 }
 
-/* The gift lock: "Not yet!", "See you at midnight"; a press shakes it. */
+// gift lock, "Not yet!" and "See you at midnight", shakes on a press
 static void draw_locked(const UiState *s, const UiEnv *env, Canvas *c, uint32_t now)
 {
   int16_t x = 64;
@@ -1119,8 +1115,8 @@ static void draw_empty_icon(Canvas *c)
 {
   icon_plug(c, 24, 30, W);
   icon_battery(c, 54, 26, 44, 22, 0, true, W);
-  gfx_round_rect(c, 55, 27, 42, 20, 2, W);   /* bold outline */
-  gfx_fill_rect(c, 57, 29, 3, 16, W);        /* a sliver left */
+  gfx_round_rect(c, 55, 27, 42, 20, 2, W);   // thick outline
+  gfx_fill_rect(c, 57, 29, 3, 16, W);        // almost nothing left
 }
 
 static void draw_please_charge(const Ui *u, Canvas *c, uint32_t now)
@@ -1132,7 +1128,7 @@ static void draw_please_charge(const Ui *u, Canvas *c, uint32_t now)
 
 static void draw_charging(const Ui *u, const UiState *s, const UiEnv *env, Canvas *c, uint32_t now)
 {
-  /* burn-in shift: sideways freely, vertically only inside each colour band */
+  // against burn-in: moves freely sideways, but up and down only within its colour
   static const int8_t shift[8][2] = { { 0, 0 }, { 3, 1 }, { 5, 0 }, { 2, 1 }, { -1, 0 }, { -3, 1 }, { -5, 0 }, { -2, 1 } };
   uint8_t k = (uint8_t)((now / CFG_UI_BURNIN_MS) % 8U);
   int16_t ox = shift[k][0], oy = shift[k][1];
@@ -1145,10 +1141,10 @@ static void draw_charging(const Ui *u, const UiState *s, const UiEnv *env, Canva
   if (full) { pct = 100U; }
   {
     uint32_t shown = pct;
-    if (!full) { shown = pct + ((100U - pct) * ((now - s->screen_ms) % 2400U)) / 2400U; }   /* slow sweep */
+    if (!full) { shown = pct + ((100U - pct) * ((now - s->screen_ms) % 2400U)) / 2400U; }   // slow sweep
     fill = (int16_t)((shown * (uint32_t)inner) / 100U);
   }
-  /* yellow band: what is happening */
+  // yellow: what's going on
   if (full)
   {
     int16_t w = gfx_text_width(&FONT_MEDIUM, "Full");
@@ -1157,11 +1153,11 @@ static void draw_charging(const Ui *u, const UiState *s, const UiEnv *env, Canva
   }
   else { (void)gfx_text_center(c, (int16_t)(64 + ox), (int16_t)(2 + oy), &FONT_MEDIUM, "Charging", W); }
 
-  /* blue: the frog asleep on the battery, the percent in big digits */
+  // blue: the frog asleep on the battery, and a big percentage
   icon_battery(c, bx, by, bw, bh, fill, true, W);
   if (full) { icon_check(c, (int16_t)(bx + bw / 2 - 4), (int16_t)(by + bh / 2 - 4), GFX_INVERT); }
   else      { gfx_bitmap(c, (int16_t)(bx + bw / 2 - 2), (int16_t)(by + bh / 2 - 3), &k_bolt, GFX_INVERT, false); }
-  draw_frog(u, c, (int16_t)(bx - 9), (int16_t)(BLUE + 3 + oy), 2, now);   /* its "z" rises ~3 rows */
+  draw_frog(u, c, (int16_t)(bx - 9), (int16_t)(BLUE + 3 + oy), 2, now);   // its "z" goes about 3 rows up
 
   (void)fmt_u(num, pct);
   {
@@ -1209,7 +1205,7 @@ static void draw_clock_fix(const UiState *s, const UiEnv *env, Canvas *c)
   draw_hints(c, "+1 min", "-1 min");
 }
 
-/* "87%" */
+// "87%"
 static void pct_str(char *p, uint8_t v)
 {
   if (v > 100U) { v = 100U; }
@@ -1231,7 +1227,7 @@ static void draw_about(const UiState *s, const UiEnv *env, Canvas *c, uint32_t n
   {
     case 0U:
     {
-      /* whose frog it is, the hearts beating */
+      // whose frog it is, with beating hearts
       int16_t w = gfx_text_width(&FONT_MEDIUM, CFG_OWNER_NAME);
       bool beat = ((now / 400U) % 3U) == 0U;
       (void)gfx_text_center(c, 64, 18, &FONT_SMALL, "This frog belongs to", W);

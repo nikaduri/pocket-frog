@@ -1,24 +1,20 @@
-/**
- * @file    app_main.c
- * @brief   Application entry point: one wake-up = one run of main(), which
- *          always ends in Shutdown (wake-up from Shutdown is a reset).
+/*
+ * Where it all starts. One wake-up is one run of main(), and it always ends in Shutdown
+ * (waking from that is a reset). The decisions are in app/appcore.c so they can be
+ * tested, this file just connects them to the hardware.
  *
- * Owner: integration. The decisions live in app/appcore.c (host-tested);
- * this file only wires them to the hardware.
+ *  1. Boot and find out why we woke up (cold, BTN1, RTC). A countdown can look
+ *     like BTN1 because its INT is only a 7.8 ms pulse, so the RTC flags decide.
+ *  2. VDD_SW on, load the settings, read and check the clock.
+ *  3. If the RTC woke us and there's nothing to show (monthly false alarm, no
+ *     USB on the USB poll, an event on an empty battery): back to Shutdown.
+ *  4. Read the battery BEFORE the OLED and buzzer turn on.
+ *  5. Pick the first screen and run at 30 fps until the Ui wants to sleep. If
+ *     an event starts in the meantime, start its show.
+ *  6. Save the settings, wait for BTN1 to be let go, set the RTC, Shutdown.
  *
- *  1. Boot, find out why we woke (cold, BTN1, RTC). A countdown wake can
- *     look like BTN1 (its INT is a 7.8 ms pulse): the RTC flags decide.
- *  2. VDD_SW on, load settings, read and validate the clock.
- *  3. An RTC wake that needs no screen (monthly false alarm, the USB poll
- *     without USB, an event on an empty battery): back to Shutdown.
- *  4. Rested battery reading BEFORE the OLED and buzzer turn on.
- *  5. Choose the first screen, then run the 30 fps loop until the Ui asks
- *     to sleep. Midnight of an event day while awake starts the show.
- *  6. Save settings, wait for BTN1 to be let go, arm the RTC, Shutdown.
- *
- * With CFG_UART_LOG (default on; make app LOG=0 turns it off) each step,
- * every button, screen change and power decision, and once a second the RTC
- * time and battery, go out on the UART log (CON5, PA10, 115200 8N1).
+ * With CFG_UART_LOG on (default, make app LOG=0 turns it off) all of this gets logged on
+ * CON5 (PA10, 115200 8N1), plus the RTC time and battery once a second.
  */
 #include "hw.h"
 #include "../config.h"
@@ -62,7 +58,7 @@ static Show         s_show;
 static Game         s_game;
 static Ui           s_ui;
 static Canvas       s_canvas;
-static uint8_t      s_contrast;     /* what the panel was last told */
+static uint8_t      s_contrast;     // last contrast sent to the panel
 
 static void set_contrast(uint8_t c)
 {
@@ -83,27 +79,27 @@ static void sleep_now(bool display_was_on)
   if (display_was_on) { d->power(d->ctx, false); }
   APP_LOG("[sleep] battery %u%% saved, Shutdown\n", (unsigned)s_settings.battery_saved);
 
-  /* A held BTN1 keeps WKUP1 low. After a screen, give the finger a moment;
-   * a silent RTC wake does not wait (a held BTN1 there is a stuck one). If
-   * it is still down, BTN1 is left out of the wake-up pins and the poll
-   * countdown wakes us in CFG_EMPTY_POLL_S to look again. */
+  /* Holding BTN1 keeps WKUP1 low. If there was a screen, give them a moment to let go.
+   * After a silent RTC wake don't wait, a held BTN1 is a stuck one then. If it's still
+   * down, leave BTN1 out of the wake-up pins and let the poll countdown wake us in
+   * CFG_EMPTY_POLL_S to check again. */
   btn1_free = hw_wait_btn1_release(display_was_on ? CFG_BTN1_RELEASE_WAIT_MS : 0U);
   if (!btn1_free) { APP_LOG("[sleep] BTN1 still down: RTC poll wake only\n"); }
   (void)clock_arm_for_sleep(&s_clock, (batt_state(&s_batt) == BATT_EMPTY) || !btn1_free);
   hw_shutdown(btn1_free);
 }
 
-/* Drift trim on a trusted clock; saves the reference when it moved. */
+// drift trim if the clock is trusted, saves the reference if it moved
 static void trim_clock(void)
 {
   uint32_t a = s_settings.trim_anchor;
   int k = clock_trim(&s_clock, &a);
-  (void)k;   /* only logged */
+  (void)k;   // only for the log
   if (k > 0) { APP_LOG("[clock] drift trim +%d s\n", k); log_time("trimmed", clock_now(&s_clock)); }
   if (a != s_settings.trim_anchor) { s_settings.trim_anchor = a; (void)settings_save(&s_settings, hw_nv_port()); }
 }
 
-/* The clock was just set by hand or by the PC: drift is counted from now. */
+// the clock was just set (by hand or from the PC), so count the drift from now
 static void trim_restart(void)
 {
   uint32_t a = 0U;
@@ -140,7 +136,7 @@ static void fill_env(UiEnv *e)
     {
       e->live_countdown_ms = clock_ms_to_new_year(&s_clock);
       e->live_number = (uint16_t)(e->now.year + ((e->live_countdown_ms > 0U) ? 1U : 0U));
-      /* the read second is somewhere in its second: assume the middle */
+      // we don't know where in the second we are, so assume the middle
       if (e->live_countdown_ms >= 500U) { e->live_countdown_ms -= 500U; }
     }
     else if (!clock_age(&s_clock, &age)) { e->live_event = EVENT_NONE; }
@@ -168,7 +164,7 @@ int main(void)
   uint32_t  seed, now, next_second;
   UiScreen  last_screen;
 
-  /* 2. rails, settings, clock */
+  // 2. rails, settings, clock
   APP_LOG("\n[boot] hw wake %s, BTN1 %s\n", NAME(k_wake_name, hw_wake), btn1_at_wake ? "down" : "up");
   hw_rails_on();
   if (!settings_load(&s_settings, hw_nv_port())) { APP_LOG("[boot] settings invalid, defaults\n"); }
@@ -180,7 +176,7 @@ int main(void)
   APP_LOG("[boot] brightness %u, volume %s, clicks %s\n", (unsigned)s_settings.brightness,
           NAME(k_vol_name, s_settings.volume), s_settings.click_sound ? "on" : "off");
 
-  /* 1. what woke us, really */
+  // 1. what really woke us
   wake = (AppWake)hw_wake;
   if ((wake == APP_WAKE_BTN1) && !btn1_at_wake)
   {
@@ -189,15 +185,15 @@ int main(void)
   if (wake == APP_WAKE_RTC) { cw = clock_wake_cause(&s_clock, &wake_event); }
   APP_LOG("[boot] wake %s, rtc cause %s\n", NAME(k_wake_name, wake), NAME(k_cw_name, cw));
 
-  /* 4. rested battery, before any load */
+  // 4. battery at rest, before anything draws current
   batt_init(&s_batt, s_settings.battery_saved);
   batt_update_rested(&s_batt, hw_vbat_mv(), hw_charger());
   APP_LOG("[batt] rested %u%% %s\n", (unsigned)batt_percent(&s_batt), NAME(k_batt_name, batt_state(&s_batt)));
 
-  /* 3. silent wakes */
+  // 3. silent wakes
   if (app_wake_is_silent(cw, batt_state(&s_batt))) { APP_LOG("[boot] silent wake\n"); sleep_now(false); }
 
-  /* 5. screen and modules */
+  // 5. first screen and the modules
   seed = hw_entropy() ^ (uint32_t)clock_now(&s_clock)->second;
   gfx_init(&s_canvas, s_fb);
   disp->power(disp->ctx, true);
@@ -227,7 +223,7 @@ int main(void)
     EventKind began;
     now = frame_start;
 
-    /* make settime: the PC wrote a time into the mailbox over SWD */
+    // make settime: the PC left a time in the mailbox over SWD
     if (settime_take(hw_settime_mailbox(), &set_to))
     {
       bool ok = (clock_set(&s_clock, &set_to) == CLOCK_OK);
@@ -235,9 +231,8 @@ int main(void)
       if (ok) { trim_restart(); }
     }
 
-    /* Live New Year countdown: read the RTC every frame to catch the exact
-     * second tick, so 3-2-1 lands on the real seconds and the fireworks on
-     * 00:00:00 (about a frame late at most). */
+    // Live New Year countdown: read the RTC every frame to catch the tick, so 3-2-1
+    // lands on the real seconds and the fireworks on 00:00:00 (a frame late at most).
     if ((ui_screen(&s_ui) == UI_SCR_SHOW) && (env.live_countdown_ms > 0U) && (env.live_countdown_ms <= 70000U))
     {
       uint8_t sec_before = clock_now(&s_clock)->second;
@@ -253,7 +248,7 @@ int main(void)
     if ((int32_t)(now - next_second) >= 0)
     {
       next_second += 1000U;
-      if ((int32_t)(now - next_second) >= 0) { next_second = now + 1000U; }   /* fell behind (EEPROM write) */
+      if ((int32_t)(now - next_second) >= 0) { next_second = now + 1000U; }   // fell behind (EEPROM write)
       (void)clock_refresh(&s_clock);
       batt_update_loaded(&s_batt, hw_vbat_mv(), load_ma(), hw_charger(), now);
       APP_LOG("[%02u:%02u:%02u%s] batt %u%% %s, %s, idle %lus\n",
@@ -265,7 +260,7 @@ int main(void)
     }
     fill_env(&env);
 
-    /* an event start passed while awake: the live show starts now */
+    // an event started while we're awake, so start the live show
     if (clock_event_began(&s_clock, &began) && (began == env.live_event))
     {
       APP_LOG("[event] began, show\n");
@@ -282,7 +277,7 @@ int main(void)
       if (s_settings.click_sound && ui_button_clicks(&s_ui)) { mp_click(&s_music, now); }
       ui_button(&s_ui, ev, &env, now);
     }
-    /* holding a button keeps us awake, but not a button squashed in a bag */
+    // holding a button keeps us awake, unless it's just squashed in a bag
     if (buttons_any_down(&s_buttons) && app_hold_is_activity(buttons_held_ms(&s_buttons, now)))
     {
       pp_activity(&s_power, now);
@@ -300,13 +295,14 @@ int main(void)
     ui_update(&s_ui, &env, &out, now);
 
     if (out.set_brightness)  { set_contrast(gfx_contrast_for((uint8_t)out.brightness)); }
-    if (out.set_contrast)    { set_contrast(out.contrast); }   /* fades, dim charging screen; wins */
+    if (out.set_contrast)    { set_contrast(out.contrast); }   // fades and the dim charging screen, this one
+                                                               // wins
     if (out.xmas_song_set)   { s_settings.last_xmas_song = out.xmas_song; }
     if (out.sound_set)
     {
       s_settings.volume = out.volume;
       s_settings.click_sound = out.click_sound;
-      hw_tone_volume(out.volume);   /* before the sample giggle starts playing */
+      hw_tone_volume(out.volume);   // before the giggle sample starts
       (void)settings_save(&s_settings, hw_nv_port());
       APP_LOG("[sound] volume %s, clicks %s\n", NAME(k_vol_name, out.volume), out.click_sound ? "on" : "off");
     }
@@ -330,7 +326,8 @@ int main(void)
     ui_draw(&s_ui, &env, &s_canvas, now);
     disp->flush(disp->ctx, s_fb);
 
-    /* Sleep to the next frame, waking for note changes so music keeps exact time. */
+    // sleep until the next frame, but wake up for note changes so the music stays in
+    // time
     for (;;)
     {
       uint32_t frame_end = frame_start + CFG_FRAME_MS;
@@ -341,8 +338,8 @@ int main(void)
   }
 }
 
-/* Any fault: rails off and Shutdown, so a bug can't drain the battery. */
+// any fault: rails off and Shutdown, so a bug can't drain the battery
 void HardFault_Handler(void)
 {
-  hw_shutdown(!hw_btn1_down());   /* a held BTN1 would wake us at once */
+  hw_shutdown(!hw_btn1_down());   // BTN1 would wake us right away if it's held
 }

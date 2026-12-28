@@ -1,20 +1,17 @@
-/**
- * @file    datetime.c
- * @brief   See datetime.h. Civil calendar for 2000..2099 local time.
- *
- * Seconds are counted from 2000-01-01 00:00:00. The whole range fits in a
- * uint32_t (3 155 760 000 s < 2^32). Day numbers come from a cumulative
- * month table, so there is no division by month lengths to get wrong.
+/*
+ * Seconds are counted from 2000-01-01 00:00:00. The whole range up to 2099 fits in a
+ * uint32_t (3 155 760 000 < 2^32). Day numbers come from a table of days before each
+ * month, which is hard to get wrong.
  */
 #include "datetime.h"
 
 #define DT_YEAR_MIN      2000U
 #define DT_YEAR_MAX      2099U
 #define DT_SECS_PER_DAY  86400UL
-#define DT_DAYS_TOTAL    36525UL                       /* 2000..2099 */
+#define DT_DAYS_TOTAL    36525UL                       // 2000..2099
 #define DT_SECS_TOTAL    (DT_DAYS_TOTAL * DT_SECS_PER_DAY)
 
-/* Days before the first of each month in a common year. */
+// days before the 1st of each month, normal year
 static const uint16_t k_days_before[12] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
 
 bool dt_is_leap(uint16_t year)
@@ -39,12 +36,12 @@ bool dt_is_valid(const DateTime *t)
   return (t->hour <= 23U) && (t->minute <= 59U) && (t->second <= 59U);
 }
 
-/* Days from 2000-01-01 to the date in t (t must be valid). */
+// days from 2000-01-01 to t (t has to be valid)
 static uint32_t days_since_2000(const DateTime *t)
 {
   uint32_t y = (uint32_t)t->year - DT_YEAR_MIN;
-  /* Leap years in 2000..year-1: 2000 is leap, and no year in 2001..2099 is
-   * a century, so it is ceil(y / 4). */
+  // Leap years in 2000..year-1. 2000 is one and there's no other century until 2099, so
+  // it's just ceil(y / 4).
   uint32_t days = (y * 365UL) + ((y + 3UL) / 4UL);
   days += k_days_before[t->month - 1U];
   if ((t->month > 2U) && dt_is_leap(t->year)) { days += 1UL; }
@@ -54,7 +51,7 @@ static uint32_t days_since_2000(const DateTime *t)
 uint8_t dt_weekday(const DateTime *t)
 {
   if (!dt_is_valid(t)) { return 0U; }
-  return (uint8_t)((days_since_2000(t) + 6UL) % 7UL);   /* 2000-01-01 = Saturday */
+  return (uint8_t)((days_since_2000(t) + 6UL) % 7UL);   // 2000-01-01 was a Saturday
 }
 
 bool dt_to_seconds(const DateTime *t, uint32_t *out)

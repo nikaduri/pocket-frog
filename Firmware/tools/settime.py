@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Set the frog device's RTC to Georgian time over SWD.
+"""Sets the frog's RTC to Georgian time over SWD.
 
     make settime                 (or: python tools/settime.py)
 
 1. Gets the time from NTP (no extra packages needed) and converts it to
-   Georgian local time, UTC+4, no daylight saving (CFG_UTC_OFFSET_MIN).
-2. Wakes the board with a hardware reset over SWD (skip it with --no-reset
-   if the frog is already awake: press BTN1 first). The firmware only reads
-   the mailbox while awake, and stays awake about 30 s after a wake.
-3. Measures how long one STM32_Programmer_CLI hot-plug run takes, then
-   starts the write so it lands on a whole second, and writes a
-   SetTimeMailbox (app/settime.h) into the running MCU's RAM: the three
-   words with the date, the time and the check first, the magic word last.
-4. Reads the magic back: 0 means the firmware took the request and wrote
-   it into the RV-3028.
+   Georgian time, UTC+4, no daylight saving (CFG_UTC_OFFSET_MIN).
+2. Wakes the board with a hardware reset over SWD. If the frog is already
+   awake you can skip that with --no-reset, press BTN1 first. The firmware
+   only checks the mailbox while awake, about 30 s after a wake.
+3. Measures how long one hot-plug run of STM32_Programmer_CLI takes and starts
+   the write so it lands on a whole second. It writes a SetTimeMailbox
+   (app/settime.h) into the MCU's RAM: first the three words with the date,
+   time and check, the magic word last.
+4. Reads the magic back. 0 means the firmware took it and wrote it to the
+   RV-3028.
 
-The mailbox address comes from the .map file (symbol g_settime_mailbox,
-in .noinit at the start of RAM).
+The mailbox address comes from the .map file (g_settime_mailbox, in .noinit at
+the start of RAM).
 """
 import argparse
 import datetime as dt
@@ -36,10 +36,10 @@ BIRTHDAY_MONTH, BIRTHDAY_DAY = 12, 20   # CFG_BIRTHDAY_MONTH / _DAY
 NTP_SERVERS = ["pool.ntp.org", "time.google.com", "time.cloudflare.com", "time.windows.com"]
 NTP_EPOCH = 2208988800        # 1900-01-01 to 1970-01-01
 CLI_DEFAULT = r"C:\Program Files\STMicroelectronics\STM32Cube\STM32CubeProgrammer\bin\STM32_Programmer_CLI.exe"
-WRITE_BEFORE_EXIT_S = 0.15    # the memory write happens this long before the CLI exits
+WRITE_BEFORE_EXIT_S = 0.15    # the write happens this long before the CLI exits
 
 
-# ------------------------------------------------------------------ mailbox
+# mailbox
 def fnv1a(data: bytes) -> int:
     h = 0x811C9DC5
     for b in data:
@@ -58,7 +58,7 @@ def mailbox_words(t: dt.datetime):
 
 
 def self_test():
-    # Same vector as test/host/test_settime.c (settime_check of 2026-12-20 00:00:05).
+    # same numbers as test/host/test_settime.c (settime_check of 2026-12-20 00:00:05)
     w = mailbox_words(dt.datetime(2026, 12, 20, 0, 0, 5))
     assert w[0] == MAGIC, hex(w[0])
     assert w[3] == 0xC1606C50, hex(w[3])
@@ -68,9 +68,9 @@ def self_test():
     print("self test ok")
 
 
-# ------------------------------------------------------------------ time
+# time
 def ntp_offset(server: str, timeout: float = 2.0) -> float:
-    """Seconds to add to time.time() to get NTP time (SNTP, RFC 4330)."""
+    """What to add to time.time() to get NTP time (SNTP, RFC 4330)."""
     pkt = bytearray(48)
     pkt[0] = 0x23                                  # LI 0, version 4, client
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -106,7 +106,7 @@ def to_georgia(utc: dt.datetime) -> dt.datetime:
     return (utc + dt.timedelta(minutes=UTC_OFFSET_MIN)).replace(tzinfo=None)
 
 
-# ------------------------------------------------------------------ SWD
+# SWD
 def find_cli(arg):
     for c in [arg, os.environ.get("STM32_PROGRAMMER_CLI"), shutil.which("STM32_Programmer_CLI"), CLI_DEFAULT]:
         if c and os.path.exists(c):
@@ -138,7 +138,7 @@ def read_word(cli, addr):
     return int(m.group(1), 16)
 
 
-# ------------------------------------------------------------------ main
+# main
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--map", default=os.path.join(os.path.dirname(__file__), "..", "build", "app", "frog.map"))
@@ -181,10 +181,10 @@ def main():
             demo = dt.datetime(year, 12, 31, 23, 59, 52)
     elif a.at:
         demo = dt.datetime.strptime(a.at, "%Y-%m-%d %H:%M:%S")
-        mailbox_words(demo)                        # range check before touching the board
+        mailbox_words(demo)                        # check the range before touching the board
     if demo is not None and not a.no_reset:
-        # A reset on an event day replays that day's show, which would then
-        # hide the next midnight: only reset if the frog is asleep.
+        # A reset on an event day replays the show, and that would hide the next
+        # midnight. So only reset if the frog is asleep.
         rc, _ = run_cli(cli, "-r32", f"0x{addr:08X}", "4")
         a.no_reset = (rc == 0)
     if not a.no_reset:
@@ -209,7 +209,7 @@ def main():
         print("Afterwards put the real time back with: make settime")
         return
 
-    # How long a hot-plug run takes (connect, access, disconnect).
+    # how long one hot-plug run takes (connect, access, disconnect)
     runs = []
     for _ in range(2):
         t0 = time.time()
@@ -219,11 +219,11 @@ def main():
     lat = max(runs)
     print(f"one SWD run takes {lat:.2f} s")
 
-    # Pick the second S the write should land on, start early enough.
+    # pick the second the write should land on and start early enough
     lead = lat - WRITE_BEFORE_EXIT_S
     target = (time.time() + off) + lead + 0.3
-    target_s = int(target) + 1                     # a whole second, in NTP time
-    start_at = target_s - lead                     # NTP time to start the CLI
+    target_s = int(target) + 1                     # a whole second in NTP time
+    start_at = target_s - lead                     # when to start the CLI, NTP time
     while time.time() + off < start_at - 0.02:
         time.sleep(min(0.05, max(0.0, start_at - (time.time() + off) - 0.02)))
     local = to_georgia(dt.datetime.fromtimestamp(target_s, dt.timezone.utc))
@@ -241,7 +241,7 @@ def main():
     if read_word(cli, addr) == 0:
         print("OK: the frog took the time and set its clock.")
     else:
-        run_cli(cli, "-w32", f"0x{addr:08X}", "0x00000000")    # never apply a stale time later
+        run_cli(cli, "-w32", f"0x{addr:08X}", "0x00000000")    # so an old time can't get applied later
         sys.exit("the firmware did not take the request (asleep?). Press BTN1 and run again.")
 
 

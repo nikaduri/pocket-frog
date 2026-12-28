@@ -1,17 +1,16 @@
-/**
- * @file    test_battery.c
- * @brief   BatteryGauge: OCV curve, monotonic shown %, noise, load sag,
- *          plug/unplug, LOW/EMPTY thresholds, saved value across Shutdown.
+/*
+ * Battery gauge: the OCV curve, % only going one way, noise, sag, plugging and
+ * unplugging, LOW/EMPTY, and the value saved across Shutdown.
  */
 #include "test.h"
 #include "battery.h"
 #include "config.h"
 #include "rng.h"
 
-/* Voltage drop (mV) of `ma` through the cell's internal resistance. */
+// voltage drop (mV) of `ma` in the cell's own resistance
 static uint16_t sag(uint16_t ma) { return (uint16_t)(((uint32_t)ma * CFG_BATT_RINT_MOHM) / 1000U); }
 
-/* Lowest rested mV that reads as `pct`. */
+// lowest rested mV that reads as pct
 static uint16_t mv_for(uint8_t pct)
 {
   for (uint16_t mv = 3000U; mv < 4400U; mv++)
@@ -21,7 +20,7 @@ static uint16_t mv_for(uint8_t pct)
   return 4400U;
 }
 
-/* Signed noise in [-amp, +amp]. */
+// noise in [-amp, +amp]
 static int noise(uint32_t *seed, int amp) { return (int)rng_below(seed, (uint32_t)(2 * amp + 1)) - amp; }
 
 static BatteryGauge woke(uint8_t saved, uint16_t rested_mv, ChargerState chg)
@@ -32,7 +31,7 @@ static BatteryGauge woke(uint8_t saved, uint16_t rested_mv, ChargerState chg)
   return g;
 }
 
-/* ------------------------------------------------------------ the curve */
+// the curve
 
 TEST(batt_curve_end_points)
 {
@@ -54,8 +53,8 @@ TEST(batt_curve_is_monotonic_and_not_linear)
     CHECK(p <= 100U);
     prev = p;
   }
-  /* LiPo shape: the knee near empty holds little charge, the 3.7-3.9 V
-   * plateau holds most of it. A linear map would put 3.6 V at 35 %. */
+  // LiPo shape: hardly any charge below the knee, most of it between 3.7 and 3.9 V. With
+  // a straight line 3.6 V would be 35 %.
   CHECK(batt_ocv_to_percent(3600U) < 12U);
   CHECK(batt_ocv_to_percent(3800U) > 35U);
   CHECK(batt_ocv_to_percent(3800U) < 60U);
@@ -63,7 +62,7 @@ TEST(batt_curve_is_monotonic_and_not_linear)
   CHECK(batt_ocv_to_percent(4000U) < 90U);
 }
 
-/* ------------------------------------------------------------ cold boot and saved */
+// cold boot and saved values
 
 TEST(batt_cold_boot_unknown_takes_the_rested_reading)
 {
@@ -79,7 +78,7 @@ TEST(batt_cold_boot_unknown_takes_the_rested_reading)
 
 TEST(batt_cold_boot_any_invalid_saved_value_is_unknown)
 {
-  BatteryGauge g = woke(150U, 3700U, CHARGER_NONE);   /* garbage in RTC user RAM */
+  BatteryGauge g = woke(150U, 3700U, CHARGER_NONE);   // garbage in the RTC's user RAM
   CHECK_EQ_INT(batt_ocv_to_percent(3700U), batt_percent(&g));
 }
 
@@ -104,7 +103,7 @@ TEST(batt_cold_boot_while_charging_is_capped)
 TEST(batt_cold_boot_bad_adc_reading_is_ignored)
 {
   BatteryGauge g = woke(BATT_SAVED_UNKNOWN, 0U, CHARGER_NONE);
-  CHECK(batt_state(&g) != BATT_EMPTY);                 /* a broken ADC must not brick it */
+  CHECK(batt_state(&g) != BATT_EMPTY);                 // a broken ADC shouldn't brick it
   CHECK_EQ_INT(BATT_SAVED_UNKNOWN, batt_saved(&g));
   batt_update_rested(&g, 3900U, CHARGER_NONE);
   CHECK_EQ_INT(batt_ocv_to_percent(3900U), batt_percent(&g));
@@ -123,8 +122,8 @@ TEST(batt_saved_value_round_trips)
 
 TEST(batt_rested_at_wake_never_rises_by_a_little)
 {
-  /* Saved 57 %; the rested voltage now reads a few % higher (relaxation,
-   * temperature, noise). The shown value must not go up. */
+  // Saved 57 %, and now the rested voltage reads a few % higher (it recovers,
+  // temperature, noise). The shown value must not go up.
   for (uint8_t up = 0U; up < 7U; up++)
   {
     BatteryGauge g = woke(57U, mv_for((uint8_t)(57U + up)), CHARGER_NONE);
@@ -134,11 +133,11 @@ TEST(batt_rested_at_wake_never_rises_by_a_little)
 
 TEST(batt_rested_at_wake_jumps_up_after_charging_while_off)
 {
-  /* USB can't wake the MCU, so the cell may have charged in Shutdown. */
+  // USB can't wake the MCU, so it may have been charging in Shutdown
   BatteryGauge g = woke(30U, mv_for(80U), CHARGER_NONE);
   CHECK_EQ_INT(80, batt_percent(&g));
   CHECK_EQ_INT(BATT_NORMAL, batt_state(&g));
-  g = woke(10U, mv_for(95U), CHARGER_CHARGING);        /* still on USB */
+  g = woke(10U, mv_for(95U), CHARGER_CHARGING);        // still on USB
   CHECK(batt_percent(&g) >= 90U);
   CHECK_EQ_INT(BATT_CHARGING, batt_state(&g));
 }
@@ -152,8 +151,8 @@ TEST(batt_rested_at_wake_follows_a_drop)
 
 TEST(batt_many_wakes_converge_without_drifting)
 {
-  /* 200 wake-ups at the same true charge with ADC noise: the shown value
-   * settles within the hysteresis above the truth and never below it. */
+  // 200 wake-ups at the same charge with ADC noise: ends up within the hysteresis above
+  // the real value and never below it
   uint32_t seed = 7U;
   uint16_t ocv = mv_for(45U);
   uint8_t saved = 45U, prev = 45U;
@@ -167,7 +166,7 @@ TEST(batt_many_wakes_converge_without_drifting)
   }
 }
 
-/* ------------------------------------------------------------ awake, discharging */
+// awake, on battery
 
 TEST(batt_load_sag_is_compensated)
 {
@@ -182,8 +181,8 @@ TEST(batt_load_sag_is_compensated)
 
 TEST(batt_uncompensated_sag_is_bounded_by_the_rested_reading)
 {
-  /* The load estimate is wrong (says 5 mA, really 100 mA): the awake
-   * readings may not drag the % far below the trusted rested reading. */
+  // The load estimate is wrong (says 5 mA, really 100 mA). Readings while awake
+  // shouldn't pull the % far below the rested one.
   BatteryGauge g = woke(BATT_SAVED_UNKNOWN, 3850U, CHARGER_NONE);
   uint8_t p0 = batt_percent(&g);
   for (uint32_t t = 0U; t < 30000U; t += 1000U)
@@ -197,8 +196,8 @@ TEST(batt_uncompensated_sag_is_bounded_by_the_rested_reading)
 
 TEST(batt_discharge_with_noise_only_goes_down_and_tracks)
 {
-  /* 3 hours awake on the loaded path: the cell drains from 80 % to 25 %,
-   * the load jumps around (OLED, buzzer), the ADC is noisy. */
+  // 3 hours awake: goes from 80 % to 25 % with the load jumping around (OLED, buzzer)
+  // and a noisy ADC
   uint32_t seed = 12345U;
   BatteryGauge g;
   batt_init(&g, BATT_SAVED_UNKNOWN);
@@ -224,14 +223,14 @@ TEST(batt_single_glitch_is_ignored)
   BatteryGauge g = woke(BATT_SAVED_UNKNOWN, 3900U, CHARGER_NONE);
   uint8_t p0 = batt_percent(&g);
   batt_update_loaded(&g, 3900U, 10U, CHARGER_NONE, 0U);
-  batt_update_loaded(&g, 3100U, 10U, CHARGER_NONE, 1000U);   /* one bad sample */
-  batt_update_loaded(&g, 0U, 10U, CHARGER_NONE, 2000U);      /* ADC failure */
+  batt_update_loaded(&g, 3100U, 10U, CHARGER_NONE, 1000U);   // one bad sample
+  batt_update_loaded(&g, 0U, 10U, CHARGER_NONE, 2000U);      // ADC failure
   batt_update_loaded(&g, 3900U, 10U, CHARGER_NONE, 3000U);
   CHECK_EQ_INT(p0, batt_percent(&g));
   CHECK_EQ_INT(BATT_NORMAL, batt_state(&g));
 }
 
-/* ------------------------------------------------------------ thresholds */
+// thresholds
 
 TEST(batt_low_threshold_is_20_percent)
 {
@@ -267,7 +266,7 @@ TEST(batt_empty_at_rest)
   CHECK_EQ_INT(0, batt_saved(&g));
   g = woke(5U, (uint16_t)(CFG_BATT_EMPTY_MV + 20U), CHARGER_NONE);
   CHECK(batt_state(&g) != BATT_EMPTY);
-  CHECK(batt_percent(&g) >= 1U);                       /* not empty never shows 0 % */
+  CHECK(batt_percent(&g) >= 1U);                       // only empty shows 0 %
 }
 
 TEST(batt_empty_while_awake_needs_a_streak)
@@ -276,7 +275,7 @@ TEST(batt_empty_while_awake_needs_a_streak)
   REQUIRE(batt_state(&g) == BATT_LOW);
   uint32_t t = 0U;
   uint16_t mv = 3420U;
-  /* sliding down to the cut-off; the filter needs a few seconds */
+  // slowly down to the cut-off, the filter takes a few seconds
   while ((batt_state(&g) != BATT_EMPTY) && (t < 600000U))
   {
     if (mv > 3280U) { mv -= 2U; }
@@ -290,7 +289,7 @@ TEST(batt_empty_while_awake_needs_a_streak)
 
 TEST(batt_empty_survives_the_rebound)
 {
-  /* After shutting down at 0 % the cell recovers a little. Still empty. */
+  // after shutting down at 0 % the cell recovers a bit, but it's still empty
   BatteryGauge g = woke(0U, 3360U, CHARGER_NONE);
   CHECK_EQ_INT(BATT_EMPTY, batt_state(&g));
   CHECK_EQ_INT(0, batt_percent(&g));
@@ -300,16 +299,16 @@ TEST(batt_empty_then_usb_charges)
 {
   BatteryGauge g = woke(0U, 3330U, CHARGER_NONE);
   REQUIRE(batt_state(&g) == BATT_EMPTY);
-  batt_update_rested(&g, (uint16_t)(3330U + sag(CFG_BATT_CHARGE_MA)), CHARGER_CHARGING);  /* poll wake */
+  batt_update_rested(&g, (uint16_t)(3330U + sag(CFG_BATT_CHARGE_MA)), CHARGER_CHARGING);  // woken by the poll
   CHECK_EQ_INT(BATT_CHARGING, batt_state(&g));
   CHECK(batt_usb(&g));
 }
 
-/* ------------------------------------------------------------ charging */
+// charging
 
 TEST(batt_plug_in_does_not_jump)
 {
-  /* Plugging in lifts the terminal voltage by I*R at once; the % must not. */
+  // plugging in lifts the voltage by I*R right away, the % shouldn't follow
   BatteryGauge g = woke(BATT_SAVED_UNKNOWN, mv_for(40U), CHARGER_NONE);
   uint8_t p0 = batt_percent(&g);
   uint32_t t = 0U;
@@ -325,15 +324,15 @@ TEST(batt_plug_in_does_not_jump)
 
 TEST(batt_charging_rise_is_limited_by_the_charge_current)
 {
-  /* Even a wildly high reading can't add charge faster than the charger
-   * can push it in (with some slack). */
+  // even a crazy high reading can't add charge faster than the charger could (with some
+  // slack)
   BatteryGauge g = woke(BATT_SAVED_UNKNOWN, mv_for(40U), CHARGER_NONE);
   uint8_t p0 = batt_percent(&g);
   for (uint32_t t = 0U; t <= 60000U; t += 1000U)
   {
     batt_update_loaded(&g, 4200U, 0U, CHARGER_CHARGING, t);
   }
-  /* 60 s at CHARGE_MA into CAPACITY_MAH, x2 slack, +1 for rounding */
+  // 60 s at CHARGE_MA into CAPACITY_MAH, x2 slack, +1 for rounding
   uint32_t max_rise = (2U * 60U * CFG_BATT_CHARGE_MA * 100U) / (CFG_BATT_CAPACITY_MAH * 3600U) + 1U;
   CHECK(batt_percent(&g) <= p0 + max_rise);
 }
@@ -344,12 +343,12 @@ TEST(batt_charging_with_noise_only_goes_up_and_stops_at_99)
   BatteryGauge g = woke(BATT_SAVED_UNKNOWN, mv_for(30U), CHARGER_NONE);
   uint8_t prev = batt_percent(&g);
   uint16_t lo = mv_for(30U);
-  uint32_t steps = 5U * 3600U;                         /* 5 h on the charger */
+  uint32_t steps = 5U * 3600U;                         // 5 h on the charger
   for (uint32_t s = 0U; s < steps; s++)
   {
     uint32_t ocv = lo + ((uint32_t)(CFG_BATT_FULL_MV + 50U - lo) * s) / steps;
     uint16_t mv = (uint16_t)(ocv + sag(CFG_BATT_CHARGE_MA) + noise(&seed, 15));
-    if (mv > 4200U) { mv = (uint16_t)(4200U + noise(&seed, 3)); }   /* CV phase */
+    if (mv > 4200U) { mv = (uint16_t)(4200U + noise(&seed, 3)); }   // constant voltage phase
     batt_update_loaded(&g, mv, (uint16_t)rng_below(&seed, 30U), CHARGER_CHARGING, s * 1000U);
     CHECK(batt_percent(&g) >= prev);
     CHECK(batt_percent(&g) <= 99U);
@@ -369,7 +368,7 @@ TEST(batt_full_only_when_the_charger_says_done)
   CHECK_EQ_INT(BATT_FULL, batt_state(&g));
   CHECK_EQ_INT(100, batt_saved(&g));
   CHECK(batt_usb(&g));
-  /* rested wake with the charger already done */
+  // wake up with the charger already done
   g = woke(50U, 4180U, CHARGER_DONE);
   CHECK_EQ_INT(100, batt_percent(&g));
   CHECK_EQ_INT(BATT_FULL, batt_state(&g));
@@ -381,7 +380,7 @@ TEST(batt_unplug_after_full_starts_at_100_and_goes_down)
   uint8_t prev = 100U;
   for (uint32_t t = 0U; t < 600000U; t += 1000U)
   {
-    /* surface charge relaxes from 4.18 V to 4.12 V over 10 minutes */
+    // surface charge drops from 4.18 V to 4.12 V in 10 minutes
     uint16_t mv = (uint16_t)(4180U - (60U * t) / 600000U - sag(20U));
     batt_update_loaded(&g, mv, 20U, CHARGER_NONE, t);
     CHECK(!batt_usb(&g));
@@ -395,14 +394,14 @@ TEST(batt_unplug_after_full_starts_at_100_and_goes_down)
 
 TEST(batt_plug_unplug_replug_sequence)
 {
-  /* shown % is continuous across the transitions, in both directions */
+  // the % doesn't jump when plugging or unplugging
   BatteryGauge g = woke(BATT_SAVED_UNKNOWN, mv_for(50U), CHARGER_NONE);
   uint8_t p = batt_percent(&g);
   uint32_t t = 0U;
   uint16_t ocv = mv_for(50U);
   for (int cycle = 0; cycle < 5; cycle++)
   {
-    for (int i = 0; i < 120; i++, t += 1000U)           /* 2 min charging */
+    for (int i = 0; i < 120; i++, t += 1000U)           // 2 min charging
     {
       batt_update_loaded(&g, (uint16_t)(ocv + sag(CFG_BATT_CHARGE_MA)), 0U, CHARGER_CHARGING, t);
       CHECK(batt_percent(&g) >= p);
@@ -410,7 +409,7 @@ TEST(batt_plug_unplug_replug_sequence)
       p = batt_percent(&g);
       if ((i % 30) == 0) { ocv++; }
     }
-    for (int i = 0; i < 120; i++, t += 1000U)           /* 2 min on battery */
+    for (int i = 0; i < 120; i++, t += 1000U)           // 2 min on battery
     {
       batt_update_loaded(&g, (uint16_t)(ocv - sag(15U)), 15U, CHARGER_NONE, t);
       CHECK(batt_percent(&g) <= p);
@@ -423,11 +422,11 @@ TEST(batt_plug_unplug_replug_sequence)
 
 TEST(batt_charging_survives_sleep)
 {
-  /* Charging continues in Shutdown; the next wake picks up the higher
-   * rested (charging) voltage and never goes below the saved value. */
+  // Charging goes on in Shutdown. The next wake sees the higher voltage and never goes
+  // below the saved value.
   BatteryGauge g = woke(BATT_SAVED_UNKNOWN, (uint16_t)(mv_for(40U) + sag(CFG_BATT_CHARGE_MA)), CHARGER_CHARGING);
   uint8_t s1 = batt_saved(&g);
-  g = woke(s1, (uint16_t)(mv_for(38U) + sag(CFG_BATT_CHARGE_MA)), CHARGER_CHARGING);   /* noisy, lower */
+  g = woke(s1, (uint16_t)(mv_for(38U) + sag(CFG_BATT_CHARGE_MA)), CHARGER_CHARGING);   // noisy, lower
   CHECK_EQ_INT(s1, batt_percent(&g));
   g = woke(s1, (uint16_t)(mv_for(70U) + sag(CFG_BATT_CHARGE_MA)), CHARGER_CHARGING);
   CHECK(batt_percent(&g) >= 69U);

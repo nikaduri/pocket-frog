@@ -1,7 +1,6 @@
-/**
- * @file    test_show.c
- * @brief   Shows: length, scenes and cues, skip, determinism, and PBM dumps
- *          of key frames (build/test/show_*.pbm).
+/*
+ * The shows: length, scenes and cues, skipping, same seed looks the same, and PBM dumps
+ * of the main frames (build/test/show_*.pbm).
  */
 #include "test.h"
 #include "show.h"
@@ -18,7 +17,7 @@ static void rig_start(Rig *r, EventKind kind, uint16_t number, uint32_t seed, ui
 {
   frog_init(&r->frog, 99U);
   mp_init(&r->mp, &k_tone);
-  /* New Year as live, 4.5 s before midnight (the dumps and timings below) */
+  // live New Year, 4.5 s before midnight (used for the dumps and timings below)
   show_start(&r->show, kind, number, 0U, (kind == EVENT_NEW_YEAR) ? 4500U : 0U, &r->frog, &r->mp, seed, now);
 }
 
@@ -102,7 +101,7 @@ TEST(show_skip_stops_everything)
   CHECK(!mp_is_playing(&r.mp));
   CHECK_EQ_INT(FROG_ACT_IDLE, r.frog.action);
   CHECK(r.frog.outfit & FROG_HAT);
-  show_update(&r.show, 15100U);       /* stays stopped */
+  show_update(&r.show, 15100U);       // stays stopped
   CHECK(!show_running(&r.show));
 }
 
@@ -180,8 +179,8 @@ TEST(show_dump_key_frames)
   CHECK(true);
 }
 
-/* SHOW_ANIM=1 make test FILTER=show_anim writes both shows as frame strips
- * (build/test/anim_show_*.pbms) for preview GIFs. Off by default. */
+// SHOW_ANIM=1 make test FILTER=show_anim writes both shows as frame strips
+// (build/test/anim_show_*.pbms) for GIFs. Off by default.
 static void anim_show(EventKind kind, uint16_t number, const char *name)
 {
   char path[96];
@@ -216,11 +215,11 @@ TEST(show_anim_dump)
   anim_show(EVENT_NEW_YEAR, 2027U, "newyear");
 }
 
-/* ------------------------------------------------------------ live countdown */
+// live countdown
 
 static int digit_lit(Rig *r, uint32_t now)
 {
-  /* the 3-2-1 digits are drawn left of the frog, around x 30..70 */
+  // the 3-2-1 is drawn left of the frog, around x 30..70
   Canvas c; int n = 0;
   gfx_init(&c, s_fb); gfx_clear(&c);
   show_draw(&r->show, &c, now);
@@ -235,7 +234,7 @@ TEST(show_new_year_replay_opens_on_the_fireworks)
   mp_init(&r.mp, &k_tone);
   show_start(&r.show, EVENT_NEW_YEAR, 2030U, 0U, 0U, &r.frog, &r.mp, 3U, 0U);
   step(&r, 0U, 100U);
-  CHECK_EQ_INT(FROG_ACT_LOOKUP, r.frog.action);          /* fireworks cue, no countdown */
+  CHECK_EQ_INT(FROG_ACT_LOOKUP, r.frog.action);          // straight to the fireworks, no countdown
 }
 
 TEST(show_new_year_live_counts_the_last_three_seconds)
@@ -243,16 +242,16 @@ TEST(show_new_year_live_counts_the_last_three_seconds)
   Rig r;
   frog_init(&r.frog, 1U);
   mp_init(&r.mp, &k_tone);
-  show_start(&r.show, EVENT_NEW_YEAR, 2030U, 0U, 6000U, &r.frog, &r.mp, 3U, 0U);   /* woke 6 s early */
+  show_start(&r.show, EVENT_NEW_YEAR, 2030U, 0U, 6000U, &r.frog, &r.mp, 3U, 0U);   // woke 6 s early
   step(&r, 0U, 2900U);
-  CHECK(digit_lit(&r, 2900U) < 15);                       /* still waiting: a few stars only */
+  CHECK(digit_lit(&r, 2900U) < 15);                       // still waiting, just a few stars
   step(&r, 2933U, 3200U);
-  CHECK(digit_lit(&r, 3200U) > 60);                       /* "3" at midnight - 3 s */
+  CHECK(digit_lit(&r, 3200U) > 60);                       // "3" at midnight - 3 s
   step(&r, 3233U, 5900U);
-  CHECK(digit_lit(&r, 5900U) > 30);                       /* "1" */
+  CHECK(digit_lit(&r, 5900U) > 30);                       // "1"
   CHECK(r.frog.action != FROG_ACT_LOOKUP);
   step(&r, 5933U, 6100U);
-  CHECK_EQ_INT(FROG_ACT_LOOKUP, r.frog.action);           /* fireworks at midnight */
+  CHECK_EQ_INT(FROG_ACT_LOOKUP, r.frog.action);           // fireworks at midnight
 }
 
 TEST(show_new_year_sync_moves_midnight_to_the_real_tick)
@@ -261,20 +260,20 @@ TEST(show_new_year_sync_moves_midnight_to_the_real_tick)
   uint32_t len;
   frog_init(&r.frog, 1U);
   mp_init(&r.mp, &k_tone);
-  show_start(&r.show, EVENT_NEW_YEAR, 2030U, 0U, 5500U, &r.frog, &r.mp, 3U, 0U);   /* estimate */
+  show_start(&r.show, EVENT_NEW_YEAR, 2030U, 0U, 5500U, &r.frog, &r.mp, 3U, 0U);   // a guess
   len = show_length_ms(&r.show);
   step(&r, 0U, 400U);
-  show_sync_midnight(&r.show, 5000U, 400U);               /* tick: midnight is at 5400 */
+  show_sync_midnight(&r.show, 5000U, 400U);               // the tick: midnight is at 5400
   CHECK_EQ_INT(len - 100U, show_length_ms(&r.show));
   step(&r, 433U, 5380U);
   CHECK(r.frog.action != FROG_ACT_LOOKUP);
   step(&r, 5413U, 5500U);
   CHECK_EQ_INT(FROG_ACT_LOOKUP, r.frog.action);
-  show_sync_midnight(&r.show, 0U, 6000U);                 /* after midnight: no change */
+  show_sync_midnight(&r.show, 0U, 6000U);                 // after midnight, nothing changes
   CHECK_EQ_INT(len - 100U, show_length_ms(&r.show));
 }
 
-/* ------------------------------------------------------------ golden birthday */
+// golden birthday
 TEST(show_golden_birthday_only_at_24_adds_the_golden_scene)
 {
   Rig r;
@@ -299,18 +298,18 @@ TEST(show_golden_birthday_crowns_the_frog_to_a_fanfare)
   Rig r;
   uint32_t gold;
   rig_start(&r, EVENT_BIRTHDAY, 20U, 5U, 0U);
-  gold = show_length_ms(&r.show) - 14000U;              /* golden scene start */
+  gold = show_length_ms(&r.show) - 14000U;              // where the golden scene starts
   step(&r, 0U, gold + 1900U);
-  CHECK_EQ_INT(0, r.frog.outfit);                       /* the party hat is off, the crown falling */
+  CHECK_EQ_INT(0, r.frog.outfit);                       // the party hat is off and the crown is falling
   CHECK(!(r.frog.outfit & FROG_CROWN));
   CHECK_EQ_INT(FROG_ACT_LOOKUP, r.frog.action);
   step(&r, gold + 1920U, gold + 2100U);
   CHECK(r.frog.outfit & FROG_CROWN);
-  CHECK(mp_is_playing(&r.mp));                          /* the fanfare */
+  CHECK(mp_is_playing(&r.mp));                          // fanfare
   CHECK(song_length_ms(SONG_FANFARE) >= 4000U);
   step(&r, gold + 2101U, gold + 3500U);
   CHECK_EQ_INT(FROG_ACT_DANCE, r.frog.action);
-  /* every moment of the golden scene draws plenty */
+  // there's always plenty to see in the golden scene
   for (uint32_t t = gold; t < gold + 14000U; t += 250U)
   {
     frame_hash(&r, t);
@@ -318,7 +317,7 @@ TEST(show_golden_birthday_crowns_the_frog_to_a_fanfare)
   }
   step(&r, gold + 3501U, gold + 14100U);
   CHECK(!show_running(&r.show));
-  CHECK_EQ_INT(FROG_CROWN, r.frog.outfit);              /* keeps the crown for the day */
+  CHECK_EQ_INT(FROG_CROWN, r.frog.outfit);              // wears the crown for the rest of the day
 }
 
 TEST(show_golden_birthday_age_goes_into_the_yellow_band)
@@ -334,7 +333,7 @@ TEST(show_golden_birthday_age_goes_into_the_yellow_band)
   show_draw(&r.show, &c, gold + 1500U);
   for (int y = 0; y < 16; y++) { for (int x = 48; x < 80; x++) { top += (s_fb[x + (y / 8) * 128] >> (y & 7)) & 1; } }
   CHECK(top > 40);
-  /* and no digit pixel straddles the split: row 16 is clear across the age */
+  // and the digits don't cross the split, row 16 is empty across the age
   for (int x = 50; x < 78; x++) { CHECK_EQ_INT(0, s_fb[x + 2 * 128] & 1); }
 }
 
