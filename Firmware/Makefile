@@ -83,11 +83,12 @@ APP_SRCS := $(filter-out src/main.c src/bringup.c,$(wildcard src/*.c)) \
 
 # The UART log is on by default, use make app LOG=0 for production. That has its own
 # build folder so the objects don't get mixed up.
+# If app/config_local.h exists it overrides the names and dates in app/config.h.
 # SONGS=all puts every song in the Music menu, to try them on the board.
 LOG ?= 1
 SONGS ?=
 APP_BUILD := $(if $(filter 0,$(LOG)),build/app_nolog,build/app)$(if $(filter all,$(SONGS)),_allsongs,)
-APP_DEFS := -DCFG_UART_LOG=$(LOG) $(if $(filter all,$(SONGS)),-DCFG_MENU_ALL_SONGS=1,)
+APP_DEFS := -DCFG_UART_LOG=$(LOG) $(if $(wildcard app/config_local.h),-DCFG_USE_LOCAL=1,) $(if $(filter all,$(SONGS)),-DCFG_MENU_ALL_SONGS=1,)
 
 app:
 	$(MAKE) TARGET=frog BUILD=$(APP_BUILD) SRCS="$(APP_SRCS)" EXTRA_DEFS="$(APP_DEFS)"

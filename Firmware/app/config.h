@@ -5,14 +5,28 @@
 #ifndef APP_CONFIG_H
 #define APP_CONFIG_H
 
+// Your own values can go in app/config_local.h, which git ignores. make app picks it up,
+// the tests always use the example values below.
+#ifdef CFG_USE_LOCAL
+#include "config_local.h"
+#endif
+
 // people and dates
+#ifndef CFG_BIRTH_YEAR
 #define CFG_BIRTH_YEAR          2008U
+#endif
+#ifndef CFG_BIRTHDAY_MONTH
 #define CFG_BIRTHDAY_MONTH      12U
+#endif
+#ifndef CFG_BIRTHDAY_DAY
 #define CFG_BIRTHDAY_DAY        20U
+#endif
 // Golden birthday: turning the same age as the day of the month, so 20 on Dec 20, 2028.
 // That show gets an extra golden scene.
 #define CFG_GOLDEN_AGE          CFG_BIRTHDAY_DAY
+#ifndef CFG_OWNER_NAME
 #define CFG_OWNER_NAME          "Frog fan"   // for the About page
+#endif
 #define CFG_MAKER_NAME          "Nika"
 #define CFG_NEWYEAR_MONTH       1U
 #define CFG_NEWYEAR_DAY         1U
@@ -31,7 +45,7 @@
 // error screen and never play a show.
 #define CFG_MIN_VALID_YEAR      2026U
 #define CFG_MAX_VALID_YEAR      2099U   // the RV-3028 year register is 00..99
-#define CFG_MIN_AGE             18U
+#define CFG_MIN_AGE             (CFG_MIN_VALID_YEAR - CFG_BIRTH_YEAR)
 #define CFG_UTC_OFFSET_MIN      240     // only the settime tool uses this
 
 /* Drift trim. The RV-3028 on this board ran 248 ppm slow because its crystal got too hot

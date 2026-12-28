@@ -293,6 +293,16 @@ make app LOG=0          # build/app_nolog/frog.hex (production, no log)
 make                    # the bring-up test firmware, build/bringup.hex
 ```
 
+The names and dates in `app/config.h` are examples. To use your own, put them in
+`app/config_local.h` (git ignores it) and run `make app`:
+
+```c
+#define CFG_OWNER_NAME      "Frog fan"
+#define CFG_BIRTH_YEAR      2008U
+#define CFG_BIRTHDAY_MONTH  12U
+#define CFG_BIRTHDAY_DAY    20U
+```
+
 The tests also dump every screen, frog pose and show scene as PBM images in
 `Firmware/build/test/`. `FROG_ANIM=1` / `SHOW_ANIM=1 make test` write animation
 strips, and `MUSIC_WAV=1 make test FILTER=music` renders the songs to WAV files

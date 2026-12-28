@@ -32,11 +32,22 @@ import time
 MAGIC = 0x54494D45            # "TIME", SETTIME_MAGIC
 UTC_OFFSET_MIN = 240          # CFG_UTC_OFFSET_MIN: Georgia, UTC+4
 MIN_YEAR, MAX_YEAR = 2026, 2099
-BIRTHDAY_MONTH, BIRTHDAY_DAY = 12, 20   # CFG_BIRTHDAY_MONTH / _DAY
+BIRTHDAY_MONTH, BIRTHDAY_DAY = 12, 20   # CFG_BIRTHDAY_MONTH / _DAY, config_local.h wins
 NTP_SERVERS = ["pool.ntp.org", "time.google.com", "time.cloudflare.com", "time.windows.com"]
 NTP_EPOCH = 2208988800        # 1900-01-01 to 1970-01-01
 CLI_DEFAULT = r"C:\Program Files\STMicroelectronics\STM32Cube\STM32CubeProgrammer\bin\STM32_Programmer_CLI.exe"
 WRITE_BEFORE_EXIT_S = 0.15    # the write happens this long before the CLI exits
+
+
+def local_config(name: str, default: int) -> int:
+    """A number from app/config_local.h, or the default if it isn't there."""
+    path = os.path.join(os.path.dirname(__file__), "..", "app", "config_local.h")
+    try:
+        with open(path, encoding="utf-8") as f:
+            m = re.search(rf"^\s*#define\s+{name}\s+(\d+)", f.read(), re.M)
+    except FileNotFoundError:
+        return default
+    return int(m.group(1)) if m else default
 
 
 # mailbox
@@ -176,7 +187,8 @@ def main():
         if a.year:
             year = a.year - 1 if a.demo == "newyear" else a.year
         if a.demo == "birthday":
-            demo = dt.datetime(year, BIRTHDAY_MONTH, BIRTHDAY_DAY) - dt.timedelta(seconds=8)
+            demo = dt.datetime(year, local_config("CFG_BIRTHDAY_MONTH", BIRTHDAY_MONTH),
+                               local_config("CFG_BIRTHDAY_DAY", BIRTHDAY_DAY)) - dt.timedelta(seconds=8)
         else:
             demo = dt.datetime(year, 12, 31, 23, 59, 52)
     elif a.at:
